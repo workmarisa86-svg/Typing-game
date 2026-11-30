@@ -215,6 +215,12 @@ matches its source text exactly. See `data/sources/SOURCE.md`. To rebuild, run
 - **Phone mode** uses letters and space only, hides the on-screen keyboard, and shows simpler
   scenes. A hidden input opens the phone keyboard.
 
+## Version 3.4.2: a real break before the faster round
+
+- Finishing a round used to show the "faster" message while the next tiles kept falling, so you missed them. Now the tiles **stop for a few seconds** (2.5 s in Play mode, 3 s in Learn mode) with a 3-2-1 countdown under the message, then the faster round starts.
+- During the break, stray taps and keys don't count, and nothing can be missed.
+- The message box moved higher so it doesn't cover the tiles near the line, and Play mode leaves two empty rows before the next round.
+
 ## Version 3.4.1: no background music
 
 - The background music is gone everywhere (menus, Escape Master and Piano Xpert), and its on/off switch was removed from Settings. Sound effects, the piano and the orchestra still play.

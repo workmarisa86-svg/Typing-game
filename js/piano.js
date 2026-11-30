@@ -475,7 +475,7 @@ const Piano = (() => {
       const len = ratio >= 1.9 ? Math.min(4, Math.max(2, Math.round(ratio / 1.5))) : 1;
       P.rowOf.push(row); P.rowLen.push(len); row += len;
     }
-    P.lapRows = row + 1;   // one empty row between a round and the next, faster one
+    P.lapRows = row + 2;   // two empty rows between a round and the next, faster one
     // stars: the song's points (1 per tile + 1 per held row) are split in three equal parts
     P.cum = []; let pts = 0;
     for (let i = 0; i < n; i++) { pts += 1 + (P.rowLen[i] > 1 ? P.rowLen[i] : 0); P.cum.push(pts); }
@@ -497,7 +497,7 @@ const Piano = (() => {
   // the song's own tempo: a usual-length note is one row (kept between 1.4 and 6 rows a second)
   const rowSpeed = () => Math.min(6, Math.max(1.4, P.song.bpm / 60 / P.medGap)) * Math.pow(LAP_SPEEDUP, P.lap);
   function starUp(text, sub, long) {
-    P.celebrate = { t: long ? 2 : 1.3, text, sub, long };
+    P.celebrate = { t: long ? 2.5 : 1.3, text, sub, long };
     Sound.play('star');
     for (let i = 0; i < (long ? 80 : 30); i++) P.confetti.push({ x: Math.random(), y: Math.random() * 0.4, vx: (Math.random() - 0.5) * 0.3, vy: -0.1 - Math.random() * 0.35, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 10, c: CONFETTI[i % 4] });
     hud();
@@ -520,6 +520,7 @@ const Piano = (() => {
     if (P.next % n === 0) {
       // song complete: three stars, then the song carries straight on, faster, for crowns
       P.lap++; P.stars = 2 + P.lap;
+      P.freeze = 2.5;   // the tiles stop while the message shows, then the faster round goes on
       starUp(P.lap === 1 ? t('songDone') : '👑 ' + (P.lap - 1), P.lap === 1 ? '★★★' : '', true);
     } else if (P.lap === 0) {
       const s = P.cum[n - 1], got = (P.cum[P.next - 1] >= s * 2 / 3) ? 2 : (P.cum[P.next - 1] >= s / 3) ? 1 : 0;
@@ -530,8 +531,9 @@ const Piano = (() => {
   function release(pid) { if (P && P.hold && (pid == null || P.hold.pid === pid)) P.hold = null; }
   function playUpdate(dt) {
     P.confetti = P.confetti.filter(c => { c.vy += 0.45 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.rot += c.vr * dt; return c.y < 1.2; });
-    if (P.celebrate && (P.celebrate.t -= dt) <= 0) P.celebrate = null;   // text only, the tiles never stop
+    if (P.celebrate && (P.celebrate.t -= dt) <= 0) P.celebrate = null;
     if (!P.started || P.over) return;
+    if (P.freeze > 0) { P.freeze -= dt; return; }   // break between rounds: nothing falls, nothing can be missed
     P.row += dt * rowSpeed();
     if (P.hold) {
       const h = P.hold, len = rowLenK(h.k), p = Math.min(1, (P.row - h.h0) / len);
@@ -590,6 +592,7 @@ const Piano = (() => {
     if (P.banner) { P.banner.t -= dt; if (P.banner.t <= 0) P.banner = null; }
     if (P.play) { playUpdate(dt); return; }
     if (!P.started || P.over) return;
+    if (P.freeze > 0) { P.freeze -= dt; return; }   // break between rounds: nothing falls, nothing can be missed
     const nb = tileBeat(P.next);
     let adv = dt / secPerBeat();
     if (P.practice && P.beat + adv > nb) adv = Math.max(0, nb - P.beat);   // Learn practice: wait for the right key
@@ -618,7 +621,8 @@ const Piano = (() => {
         P.lap++;
         P.banner = { text: '🔁 ' + t('roundClap', P.lap), sub: t('againFaster', Math.round((Math.pow(LAP_SPEEDUP, P.lap) - 1) * 100)), t: 3.2 };
         Sound.play('star');
-        P.beat = Math.max(P.beat, tileBeat(P.next) - 4);   // a short breather before the faster round
+        P.beat = Math.max(P.beat, tileBeat(P.next) - 3);   // the faster round's first tiles wait just above the line
+        P.freeze = 3;
         hud();
       }
     }
@@ -629,6 +633,7 @@ const Piano = (() => {
     const col = tapCol != null ? tapCol : P.keys.indexOf(ch);
     if (col < 0 && !/^[a-z0-9;,./]$/.test(ch)) return;
     PianoAudio.ctx();
+    if (P.freeze > 0 && col !== tileCol(P.next)) return;   // break between rounds: stray keys don't count
     if (col >= 0) { P.pressed[col] = 0.15; pressKeyRow(col); }
     const k = P.next;
     if (!P.started) {
@@ -814,11 +819,12 @@ const Piano = (() => {
     });
     if (P.banner) {
       cx.globalAlpha = Math.min(1, P.banner.t);
-      if (P.banner.sub) { cx.fillStyle = 'rgba(5,7,13,0.78)'; const bw = Math.min(W - 16 * d, 520 * d); rr(W / 2 - bw / 2, H * 0.35 - 44 * d, bw, 108 * d, 18 * d); cx.fill(); }
+      if (P.banner.sub) { cx.fillStyle = 'rgba(5,7,13,0.78)'; const bw = Math.min(W - 16 * d, 520 * d); rr(W / 2 - bw / 2, H * 0.2 - 44 * d, bw, (P.freeze > 0 ? 150 : 108) * d, 18 * d); cx.fill(); }
       cx.fillStyle = '#8fd3ff'; cx.font = `700 ${Math.round(Math.min(40 * d, W / 11))}px Fredoka, system-ui, sans-serif`;
-      cx.fillText(P.banner.text, W / 2, H * 0.35);
+      cx.fillText(P.banner.text, W / 2, H * 0.2);
       cx.font = `600 ${Math.round(18 * d)}px Fredoka, system-ui, sans-serif`; cx.fillStyle = '#fff';
-      cx.fillText(P.banner.sub || t('fasterNow'), W / 2, H * 0.35 + 40 * d);
+      cx.fillText(P.banner.sub || t('fasterNow'), W / 2, H * 0.2 + 40 * d);
+      if (P.freeze > 0) { cx.fillStyle = '#8fd3ff'; cx.font = `700 ${Math.round(34 * d)}px Fredoka, system-ui, sans-serif`; cx.fillText(Math.ceil(P.freeze), W / 2, H * 0.2 + 84 * d); }
       cx.globalAlpha = 1;
     }
     if (P.play) drawCelebration(W, H, d);
@@ -876,7 +882,7 @@ const Piano = (() => {
       cx.fillStyle = c.c; cx.fillRect(-5 * d, -3 * d, 10 * d, 6 * d); cx.restore();
     });
     if (!P.celebrate) return;
-    // short text over the moving tiles (no pause, no sound but the star chime)
+    // short text; after a whole round the tiles also stop for a moment, with a countdown
     const C = P.celebrate, a = Math.min(1, C.t / 0.4), y = H * 0.2;
     cx.globalAlpha = a; cx.shadowColor = '#000'; cx.shadowBlur = 10 * d;
     cx.fillStyle = '#8fd3ff'; cx.font = `700 ${Math.round(40 * d)}px Fredoka, system-ui, sans-serif`;
@@ -885,6 +891,7 @@ const Piano = (() => {
     if (C.long) {
       cx.fillStyle = '#ffffff'; cx.font = `600 ${Math.round(20 * d)}px Fredoka, system-ui, sans-serif`;
       cx.fillText(t('fasterNow'), W / 2, y + (C.sub ? 82 : 40) * d);
+      if (P.freeze > 0) { cx.fillStyle = '#8fd3ff'; cx.font = `700 ${Math.round(34 * d)}px Fredoka, system-ui, sans-serif`; cx.fillText(Math.ceil(P.freeze), W / 2, y + (C.sub ? 124 : 82) * d); }
     }
     cx.shadowBlur = 0; cx.globalAlpha = 1;
   }
@@ -945,6 +952,7 @@ const Piano = (() => {
         if (P.over) return;
         if (inR(R)) { playTap(e.pointerId); return; }
         if (!P.started) return;                                   // only the START tile starts the round
+        if (P.freeze > 0) return;                                 // break between rounds: stray taps don't count
         if ((P.doneRects || []).some(inR)) return;                // tiles already played are safe to touch
         const c = Math.floor((px - P.lane.x0) / P.lane.w);
         missTap(c >= 0 && c < P.keys.length ? c : tileCol(P.next), py * (canvas.width / r.width));
