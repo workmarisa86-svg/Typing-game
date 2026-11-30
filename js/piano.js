@@ -772,10 +772,11 @@ const Piano = (() => {
     // tiles: each tile is as tall as the time until the next note, so tiles never overlap
     const font = `700 ${Math.round(Math.min(laneW, base) * 0.34)}px Fredoka, system-ui, sans-serif`;
     if (P.play) drawRows(W, H, d, x0, laneW, hitY, base);
-    for (let k = P.next; !P.play && k < nTiles(); k++) {
+    // Learn mode repeats the song in faster rounds, so tiles continue past the end of the first round
+    for (let k = P.next; !P.play && k < P.next + 200; k++) {
       const yb = hitY - (tileBeat(k) - P.beat) * pxPerBeat;      // bottom of the tile
       if (yb < -10) break;
-      const nextB = (P.play || k + 1 < nTiles()) ? tileBeat(k + 1) : tileBeat(k) + tileEv(k)[1];
+      const nextB = (k + 1) % nTiles() ? tileBeat(k + 1) : tileBeat(k) + Math.max(tileEv(k)[1], P.medGap);
       const h = Math.max(16 * d, Math.min(base * 2.4, (nextB - tileBeat(k)) * pxPerBeat - 4 * d));
       const c = tileCol(k), x = x0 + c * laneW + 4 * d, w = laneW - 8 * d;
       const isNext = k === P.next;
