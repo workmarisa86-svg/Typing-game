@@ -155,6 +155,32 @@ are in `music/sources/lilypond/messiah/`, and the MIDI files are `music/sources/
 | Overture "Sinfonia" | No. 1 (AAsinfonia) | violin I |
 | Amen | Final chorus (CJchorus) | soprano |
 
+## Piano sheets (original scores with fingerings)
+
+The "🎼 Piano sheets" screen shows these original scores, engraved from the same LilyPond sources the
+songs come from. The notes are not simplified.
+
+- **15 Inventions, Prelude and Fugue in C minor BWV 847, Italian Concerto (1st movement), Mozart K. 545 (all
+  three movements)**: the Mutopia editions in `music/sources/lilypond/` (see the song table above).
+  Each page carries its edition's Mutopia footer. Some editions are Public Domain and some are
+  **CC BY-SA 3.0** (Inventions 1, 6, 9 and 12, the Italian Concerto and K. 545). The fingered sheets
+  made from those editions are shared under the same CC BY-SA 3.0 licence.
+- **Jesu, Joy of Man's Desiring**: a two-staff piano score made from the four parts of cellist's
+  arrangement by Maximilian Olschewski (the same source as the song).
+  - Right hand: the chorale melody and the triplets. Left hand: the inner voice and the bass.
+  - The inner voice is moved down an octave to the pitch where it sounds.
+  - The 9/8 triplets are written as triplets in 3/4.
+  - The piano score is `music/sources/lilypond/jesu_piano/jesu-piano.ly`.
+- **Fingerings**:
+  - In Mozart's K. 545 the editor's fingerings from the Mutopia edition are kept.
+  - Every other note gets a fingering calculated by
+    [pianoplayer](https://github.com/marcomusy/pianoplayer) 3.0.2 by Marco Musy (MIT licence), which
+    picks fingers from hand size and stretch costs.
+  - A small LilyPond engraver adds the numbers by matching each note's time and pitch, so the
+    engraving itself is not changed.
+  - These are computer suggestions, not a teacher's fingering, and the viewer says so.
+- Built by `tools/sheets/build_sheets.py` with LilyPond 2.25.12. Output: `sheets/<song>/<page>.svg` and `js/sheets.js`.
+
 ## Verses
 
 See `data/sources/SOURCE.md`. They are the KJV (1769) and the Reina-Valera 1909, both public domain,

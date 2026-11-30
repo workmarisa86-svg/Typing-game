@@ -215,6 +215,33 @@ matches its source text exactly. See `data/sources/SOURCE.md`. To rebuild, run
 - **Phone mode** uses letters and space only, hides the on-screen keyboard, and shows simpler
   scenes. A hidden input opens the phone keyboard.
 
+## Version 3.4.0: piano sheets with fingerings
+
+- A **🎼 Piano sheets** button at the top of the Piano Xpert screen and of both song lists. It lists
+  22 original, not simplified, scores. All are always available, even if you haven't reached that
+  level:
+  - Jesu, Joy of Man's Desiring (piano score)
+  - all 15 Inventions
+  - Prelude and Fugue in C minor, BWV 847
+  - Italian Concerto (1st movement)
+  - Mozart K. 545 (all three movements)
+- Tap one to open it **full screen**. Pages scroll, − / + zoom, ⛶ switches full screen and ✕ or Esc
+  closes it. Use it on a tablet or laptop next to a real piano.
+- **Every note has a finger number** (1 = thumb … 5 = little finger):
+  - K. 545 keeps the editor's fingerings from the source edition.
+  - All other numbers are calculated by the pianoplayer program. They are a good, playable
+    suggestion, but they are computer-made, not a teacher's choice.
+  - No free, legal edition of these pieces with human fingerings could be found (modern fingered
+    editions are copyrighted).
+- Choices made:
+  - Only real keyboard pieces from level 18 onwards got sheets, plus Jesu, Joy as you asked. The
+    Cello Prelude, the organ pieces (Toccata, BWV 645) and the string arrangements (Harmonious
+    Blacksmith, Passacaglia) were left out.
+  - Jesu, Joy's four parts were put on two piano staves without dropping any notes, so some
+    passages are full.
+  - The pages are SVG images (about 12 MB in all, sent compressed). They are downloaded only when you
+    open a sheet, and then kept for offline use.
+
 ## Version 3.3.1: orchestra or piano, clearer Learn repeat
 
 - **Sound switch** at the top of both song lists (Play and Learn): **Orchestra** (strings, choir,

@@ -155,6 +155,42 @@ const Piano = (() => {
   }
   const levelNeed = k => k * STARS_PER_LEVEL;
 
+  // ---------- Piano sheets: the original scores with fingerings, always open, for a real piano ----------
+  function openSheets() {
+    const list = window.PIANO_SHEETS || [];
+    const box = U.openModal(
+      U.h('h2', {}, '🎼 ' + t('pianoSheets').replace('🎼 ', '')),
+      U.h('p', { class: 'center small' }, t('sheetsNote')),
+      U.h('div', { class: 'sheet-list' }, ...list.map(sh => U.h('button', { class: 'pm-song sheet-item', style: '--h:210', onclick: () => { U.closeModal(); viewSheet(sh); } },
+        U.h('span', { class: 'pm-note' }, '🎼'),
+        U.h('span', { class: 'pm-text' }, U.h('b', {}, U.lang() === 'es' ? sh.titleEs : sh.title), U.h('small', {}, sh.composer)),
+        U.h('span', { class: 'pm-right' }, U.h('small', {}, t('sheetPages', sh.pages)))))),
+      U.h('div', { class: 'row-btns', style: 'justify-content:center' }, U.h('button', { class: 'btn btn-ghost', onclick: U.closeModal }, t('back'))));
+    box.classList.add('wide');
+  }
+  function viewSheet(sh) {
+    let zoom = 1;
+    const pages = U.h('div', { class: 'sv-pages' });
+    for (let n = 1; n <= sh.pages; n++) pages.append(U.h('img', { src: `sheets/${sh.id}/${n}.svg`, alt: `${sh.title} — ${n}`, loading: n > 1 ? 'lazy' : 'eager' }));
+    const setZoom = z => { zoom = Math.max(0.6, Math.min(2.5, z)); pages.style.setProperty('--z', zoom); };
+    const close = () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); view.remove(); document.removeEventListener('keydown', onKey); };
+    const onKey = e => { if (e.key === 'Escape') close(); };
+    const view = U.h('div', { class: 'sheet-view' },
+      U.h('div', { class: 'sv-bar' },
+        U.h('button', { class: 'btn btn-small', onclick: close }, '✕'),
+        U.h('b', {}, U.lang() === 'es' ? sh.titleEs : sh.title),
+        U.h('span', { class: 'sv-fing' }, sh.fingering === 'mixed' ? t('fingMixed') : t('fingAuto')),
+        U.h('span', { class: 'tb-spacer' }),
+        U.h('button', { class: 'btn btn-small', onclick: () => setZoom(zoom - 0.2) }, '−'),
+        U.h('button', { class: 'btn btn-small', onclick: () => setZoom(zoom + 0.2) }, '+'),
+        U.h('button', { class: 'btn btn-small', onclick: () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else if (view.requestFullscreen) view.requestFullscreen().catch(() => {}); } }, '⛶')),
+      pages);
+    document.body.append(view);
+    document.addEventListener('keydown', onKey);
+    if (view.requestFullscreen) view.requestFullscreen().catch(() => {});
+    setZoom(1);
+  }
+
   // ---------- Piano Xpert home: choose Play or Learn ----------
   function openHome() {
     const profile = U.profile(); if (!profile) return;
@@ -925,6 +961,7 @@ const Piano = (() => {
     $('btn-ph-back').addEventListener('click', () => U.back());
     $('btn-ph-play').addEventListener('click', () => openMenu('play'));
     $('btn-ph-learn').addEventListener('click', () => openMenu('learn'));
+    document.querySelectorAll('.btn-sheets').forEach(b => b.addEventListener('click', openSheets));
     window.addEventListener('resize', () => { if (U.screen() === 'scr-piano') resize(); });
   }
   return { init, openHome, openMenu, stop, resize, data, songs, sheetMusic, playStars, state: () => P };
