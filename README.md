@@ -215,6 +215,10 @@ matches its source text exactly. See `data/sources/SOURCE.md`. To rebuild, run
 - **Phone mode** uses letters and space only, hides the on-screen keyboard, and shows simpler
   scenes. A hidden input opens the phone keyboard.
 
+## Version 3.4.1: no background music
+
+- The background music is gone everywhere (menus, Escape Master and Piano Xpert), and its on/off switch was removed from Settings. Sound effects, the piano and the orchestra still play.
+
 ## Version 3.4.0: piano sheets with fingerings
 
 - A **🎼 Piano sheets** button at the top of the Piano Xpert screen and of both song lists. It lists
