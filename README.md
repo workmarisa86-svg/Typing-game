@@ -215,6 +215,10 @@ matches its source text exactly. See `data/sources/SOURCE.md`. To rebuild, run
 - **Phone mode** uses letters and space only, hides the on-screen keyboard, and shows simpler
   scenes. A hidden input opens the phone keyboard.
 
+## Version 3.4.3: tiles show in every Learn round
+
+- Fixed: in Learn mode, from the second (faster) round on, the tiles were not drawn. You only heard the music and saw red "missed" flashes. The screen now keeps drawing tiles in every round.
+
 ## Version 3.4.2: a real break before the faster round
 
 - Finishing a round used to show the "faster" message while the next tiles kept falling, so you missed them. Now the tiles **stop for a few seconds** (2.5 s in Play mode, 3 s in Learn mode) with a 3-2-1 countdown under the message, then the faster round starts.
