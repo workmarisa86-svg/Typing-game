@@ -1,7 +1,7 @@
 /* Screens, menus, map, shop, stats, parent view, certificates, key guide and input wiring */
 'use strict';
 
-const APP_VERSION = '3.4.0';
+const APP_VERSION = '3.4.1';
 
 const UI = (() => {
   const $ = id => document.getElementById(id);
@@ -61,7 +61,7 @@ const UI = (() => {
   function applyAudio() {
     const vol = profile && profile.settings.volume != null ? profile.settings.volume / 100 : 0.8;
     Sound.setSound(profile ? profile.settings.sound : true);
-    Sound.setMusic(profile ? profile.settings.music : false);
+    Sound.setMusic(false);   // no background music anywhere (sound effects stay)
     Sound.setVolume(vol);
     if (typeof PianoAudio !== 'undefined') PianoAudio.setVolume(vol);
   }
@@ -195,7 +195,6 @@ const UI = (() => {
         return h('div', { class: 'vol-wrap' }, inp, out);
       })()),
       row(t('sound'), '', onOff('sound')),
-      row(t('music'), '', onOff('music')),
       row(t('blood'), t('bloodNote'), onOff('blood')),
       h('div', { class: 'row-btns' },
         h('button', { class: 'btn btn-ghost', onclick: () => { closeModal(); editLook(); } }, t('editLook')),
