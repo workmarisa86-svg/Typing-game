@@ -171,6 +171,12 @@ songs come from. The notes are not simplified.
   - The inner voice is moved down an octave to the pitch where it sounds.
   - The 9/8 triplets are written as triplets in 3/4.
   - The piano score is `music/sources/lilypond/jesu_piano/jesu-piano.ly`.
+- **Happy Birthday (melody and 5 variations)**: M. Männel's trio arrangement (violin and two cellos),
+  entered by cellist (`Vl, Vlc, Vlc/Traditional/Happy Birthday Variationen`, same repository and
+  terms as the other cellist files). The game uses its MIDI (`happy_birthday_variations.mid`). The
+  two-staff piano score is `music/sources/lilypond/happy_birthday_piano/` (right hand = violin,
+  left hand = both cellos). The tune itself (Hill, "Good Morning to All", 1893) is in the public
+  domain.
 - **Fingerings**:
   - In Mozart's K. 545 the editor's fingerings from the Mutopia edition are kept.
   - Every other note gets a fingering calculated by

@@ -3,6 +3,18 @@
    (any (lambda (a) (or (and (ly:stream-event? a) (ly:in-event-class? a 'fingering-event))
                         (and (ly:music? a) (music-is-of-type? a 'fingering-event))))
         (ly:event-property ev 'articulations '())))
+;; each entry is (right-hand . left-hand); 0 = that hand has no such note. The staff decides which hand
+;; reads it: a staff named up/upper/right/rh is the right hand, any other named staff the left hand.
+#(define (rh-staff? context)
+   (let* ((st (ly:context-find context 'Staff)) (id (if st (string-downcase (ly:context-id st)) "")))
+     (or (string=? id "") (string-contains id "up") (string-contains id "right") (string=? id "rh") (string=? id "one") (string-contains id "treble"))))
+#(define (pick-hand context f)
+   (and (pair? f)
+        (let ((r (car f)) (l (cdr f)))
+          (cond ((= l 0) (if (> r 0) r #f))
+                ((= r 0) l)
+                ((rh-staff? context) r)
+                (else l)))))
 #(define (fing-engraver context)
    (let ((notes '()) (had #f))
      (make-engraver
@@ -17,7 +29,7 @@
                    (let* ((p (ly:event-property event 'pitch))
                           (q (* 4 (ly:moment-main mom)))
                           (key (format #f "~a:~a" (round (* 48 q)) (+ 60 (ly:pitch-semitones p))))
-                          (f (hash-ref fing-table key #f)))
+                          (f (pick-hand context (hash-ref fing-table key #f))))
                      (if (and f (not (has-fing? event)))
                          (ly:event-set-property! event 'articulations
                            (cons (ly:make-stream-event (ly:make-event-class 'fingering-event)

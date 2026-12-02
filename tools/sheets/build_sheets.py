@@ -23,7 +23,8 @@ BIN = os.path.dirname(shutil.which('pianoplayer') or os.path.join(os.path.dirnam
 LILY = (glob.glob(os.path.join(os.path.dirname(BIN), 'lib', 'python3*', 'site-packages', 'lilypond-binaries', 'bin', 'lilypond')) or [shutil.which('lilypond')])[0]
 
 # song id, LilyPond folder, main file, MIDI used for the fingering ('' = compile the .ly), fingering kind
-SHEETS = [('jesu-joy', 'jesu_piano', 'jesu-piano.ly', '', 'auto')]
+SHEETS = [('happy-birthday', 'happy_birthday_piano', 'happy-birthday-piano.ly', '', 'auto'),
+          ('jesu-joy', 'jesu_piano', 'jesu-piano.ly', '', 'auto')]
 SHEETS += [('invention-%d' % n, 'inv%d' % n, 'bach-invention-%02d.ly' % n, 'inv%d.mid' % n, 'auto') for n in range(1, 16)]
 SHEETS += [('prelude-cm-847', 'bwv847', 'bwv847a.ly', 'bwv847.mid', 'auto'),
            ('fugue-cm-847', 'fugue847', 'fuga2.ly', 'fugue847.mid', 'auto'),
@@ -36,17 +37,17 @@ def run(cmd, cwd=None):
     return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True)
 
 def fingers(mid, work):
-    """pianoplayer fingering for every note: {'<time*48>:<midi pitch>': finger}"""
+    """pianoplayer fingering for every note: {'<time*48>:<midi pitch>': [right-hand finger, left-hand finger]}"""
     xml, out = os.path.join(work, 'in.xml'), os.path.join(work, 'out.xml')
     subprocess.run([PY, os.path.join(HERE, 'mid2xml.py'), mid, xml], check=True, capture_output=True)
     subprocess.run([os.path.join(BIN, 'pianoplayer'), xml, '-o', out, '--quiet', '-z'], check=True, capture_output=True, timeout=3600)
     tab = {}
-    for p in converter.parse(out).parts:
+    for hand, p in enumerate(converter.parse(out).parts[:2]):
         for n in p.flatten().notes:
             fs = [a.fingerNumber for a in n.articulations if isinstance(a, articulations.Fingering)]
             ps = sorted(x.midi for x in n.pitches)
             for pm, f in (zip(ps, fs) if len(fs) == len(ps) else zip(ps[:1], fs[:1])):
-                tab['%d:%d' % (round(float(n.offset) * 48), pm)] = f
+                tab.setdefault('%d:%d' % (round(float(n.offset) * 48), pm), [0, 0])[hand] = f
     return tab
 
 def minify(svg):
@@ -74,7 +75,7 @@ def build(sid, folder, main, mid, kind):
         mid = os.path.join(SRC, mid)
     tab = fingers(mid, work)
     head = open(os.path.join(HERE, 'fing_head.ily')).read()
-    head += '\n'.join('#(hash-set! fing-table "%s" %d)' % kv for kv in tab.items()) + '\n'
+    head += '\n'.join('#(hash-set! fing-table "%s" \'(%d . %d))' % (k, v[0], v[1]) for k, v in tab.items()) + '\n'
     open(os.path.join(work, 'sheet.ly'), 'w').write('\\version "2.24.0"\n' + head + '\n\\include "%s"\n' % main)
     run([LILY, '-dbackend=svg', '-dno-point-and-click', '-o', 'sheet', 'sheet.ly'], cwd=work)
     pages = sorted(glob.glob(os.path.join(work, 'sheet*.svg')), key=lambda p: int(re.findall(r'(\d+)\.svg$', p)[0]) if re.findall(r'-(\d+)\.svg$', p) else 0)
