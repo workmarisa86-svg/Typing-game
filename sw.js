@@ -9,7 +9,7 @@
  * Bump VERSION whenever the game changes; the new worker installs, takes over, and old
  * "dkeys-" caches are removed, so a refresh shows the update.
  */
-const VERSION = '3.6.0';
+const VERSION = '3.7.0';
 const PREFIX = 'dkeys-';
 const CACHE = PREFIX + 'app-' + VERSION;
 const FONT_CACHE = PREFIX + 'fonts-v1';
@@ -62,7 +62,7 @@ self.addEventListener('fetch', event => {
   // Network first (so updates show after a refresh), cache as the offline fallback
   event.respondWith(
     fetch(req).then(res => {
-      if (res.ok && res.type === 'basic') {
+      if (res.ok && res.status === 200 && res.type === 'basic') {
         const copy = res.clone();
         caches.open(CACHE).then(cache => cache.put(req, copy));
       }

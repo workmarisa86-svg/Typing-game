@@ -145,7 +145,7 @@ def build_tiles(notes, mode, harmony):
 MIN_GAP = {'beginner': 0.42, 'easy': 0.36, 'medium': 0.27, 'hard': 0.19, 'expert': 0.14}
 MAX_TILES = {'beginner': 999, 'easy': 140, 'medium': 170, 'hard': 260, 'expert': 420}
 
-def finish(tiles, bpm, diff, start=0, end=None, transpose=0, max_tiles=None):
+def finish(tiles, bpm, diff, start=0, end=None, transpose=0, max_tiles=None, rec=False):
     tiles = [t for t in tiles if t[0] >= start - EPS and (end is None or t[0] < end - EPS)]
     tiles = tiles[:max_tiles or MAX_TILES[diff]]
     orig = [t[0] for t in tiles]
@@ -177,6 +177,8 @@ def finish(tiles, bpm, diff, start=0, end=None, transpose=0, max_tiles=None):
         acc.append([round(nb, 3), round(min(n[1], 4), 3), n[2] + transpose, insts.index(inst)])
     acc.sort()
     META['song']['acc'] = acc; META['song']['accInst'] = insts
+    if rec:   # songs with a real recording: where each tile sits in the source, before long rests were shortened
+        META['song']['rec'] = {'t0': round(orig[0], 4), 'ob': [round(o - orig[0], 4) for o in orig]}
     # slow the tempo down if notes come faster than the level can handle
     gaps = [out[i + 1][0] - out[i][0] for i in range(len(out) - 1) if out[i + 1][0] > out[i][0]]
     med = statistics.median(gaps) if gaps else 1
@@ -227,17 +229,17 @@ song('holy-holy-holy', 'Holy, Holy, Holy', 'Santo, santo, santo', 'John Bacchus 
 
 song('conquering-hero', 'See the Conquering Hero Comes', 'Ved al héroe vencedor', 'George Frideric Handel', 'easy', 'conquering_hero.mid', 'cellist', mid('conquering_hero.mid', tracks=[1]), transpose=2)
 song('ombra-mai-fu', 'Largo "Ombra mai fù"', 'Largo «Ombra mai fù»', 'George Frideric Handel', 'easy', 'ombra.mid', 'cellist', mid('ombra.mid', tracks=[1]), start=43)
-song('hallelujah', 'Hallelujah Chorus (Messiah)', 'Coro Aleluya (El Mesías)', 'George Frideric Handel', 'easy', 'hallelujah_full.mid', 'mutopia', mid('hallelujah_full.mid', tracks=[9], bpm=72), start=12)
+song('hallelujah', 'Hallelujah Chorus (Messiah)', 'Coro Aleluya (El Mesías)', 'George Frideric Handel', 'easy', 'hallelujah_full.mid', 'mutopia', mid('hallelujah_full.mid', tracks=[9], realtime=True, bpm=72), start=12, rec=True)
 song('happy-birthday', 'Happy Birthday (melody and 5 variations)', 'Cumpleaños feliz (melodía y 5 variaciones)', 'Traditional (arr. M. Männel)', 'medium', 'happy_birthday_variations.mid', 'cellist', mid('happy_birthday_variations.mid', tracks=[1], realtime=True), max_tiles=2000)
 # Messiah, HWV 56 (Mutopia edition by Nicolas Sceaux, CC BY 3.0): you play one part, the orchestra and choir play the rest
 H, MS = 'George Frideric Handel', 'mutopia-messiah'
-song('messiah-glory', 'And the Glory of the Lord (Messiah)', 'Y la gloria del Señor (El Mesías)', H, 'medium', 'messiah_ADchorus.mid', MS, mid('messiah_ADchorus.mid', tracks=[4], bpm=144))
-song('messiah-pifa', 'Pastoral Symphony "Pifa" (Messiah)', 'Sinfonía pastoral «Pifa» (El Mesías)', H, 'medium', 'messiah_ANpifa.mid', MS, mid('messiah_ANpifa.mid', tracks=[1], bpm=96))
-song('messiah-unto-us', 'For Unto Us a Child Is Born (Messiah)', 'Porque un niño nos es nacido (El Mesías)', H, 'hard', 'messiah_AMchorus.mid', MS, mid('messiah_AMchorus.mid', tracks=[4], bpm=96))
-song('messiah-every-valley', 'Every Valley (Messiah)', 'Todo valle (El Mesías)', H, 'hard', 'messiah_ACairTenor.mid', MS, mid('messiah_ACairTenor.mid', tracks=[4], bpm=100))
-song('messiah-worthy', 'Worthy Is the Lamb (Messiah)', 'Digno es el Cordero (El Mesías)', H, 'hard', 'messiah_CIchorus.mid', MS, mid('messiah_CIchorus.mid', tracks=[6], bpm=72))
-song('messiah-overture', 'Overture "Sinfonia" (Messiah)', 'Obertura «Sinfonía» (El Mesías)', H, 'expert', 'messiah_AAsinfonia.mid', MS, mid('messiah_AAsinfonia.mid', tracks=[1], bpm=60), max_tiles=600)
-song('messiah-amen', 'Amen (Messiah)', 'Amén (El Mesías)', H, 'expert', 'messiah_CJchorus.mid', MS, mid('messiah_CJchorus.mid', tracks=[6], bpm=100), max_tiles=600)
+song('messiah-glory', 'And the Glory of the Lord (Messiah)', 'Y la gloria del Señor (El Mesías)', H, 'medium', 'messiah_ADchorus.mid', MS, mid('messiah_ADchorus.mid', tracks=[4], realtime=True, bpm=144), rec=True)
+song('messiah-pifa', 'Pastoral Symphony "Pifa" (Messiah)', 'Sinfonía pastoral «Pifa» (El Mesías)', H, 'medium', 'messiah_ANpifa.mid', MS, mid('messiah_ANpifa.mid', tracks=[1], realtime=True, bpm=96), rec=True)
+song('messiah-unto-us', 'For Unto Us a Child Is Born (Messiah)', 'Porque un niño nos es nacido (El Mesías)', H, 'hard', 'messiah_AMchorus.mid', MS, mid('messiah_AMchorus.mid', tracks=[4], realtime=True, bpm=96), rec=True)
+song('messiah-every-valley', 'Every Valley (Messiah)', 'Todo valle (El Mesías)', H, 'hard', 'messiah_ACairTenor.mid', MS, mid('messiah_ACairTenor.mid', tracks=[4], realtime=True, bpm=100), rec=True)
+song('messiah-worthy', 'Worthy Is the Lamb (Messiah)', 'Digno es el Cordero (El Mesías)', H, 'hard', 'messiah_CIchorus.mid', MS, mid('messiah_CIchorus.mid', tracks=[6], realtime=True, bpm=72), rec=True)
+song('messiah-overture', 'Overture "Sinfonia" (Messiah)', 'Obertura «Sinfonía» (El Mesías)', H, 'expert', 'messiah_AAsinfonia.mid', MS, mid('messiah_AAsinfonia.mid', tracks=[1], realtime=True, bpm=60), max_tiles=600, rec=True)
+song('messiah-amen', 'Amen (Messiah)', 'Amén (El Mesías)', H, 'expert', 'messiah_CJchorus.mid', MS, mid('messiah_CJchorus.mid', tracks=[6], realtime=True, bpm=100), max_tiles=600, rec=True)
 song('sheep-graze', 'Sheep May Safely Graze (melody)', 'Las ovejas pueden pastar seguras (melodía)', 'Johann Sebastian Bach', 'easy', 'sheep.mid', 'mutopia', mid('sheep.mid', tracks=[3], bpm=66), start=16)
 song('sleepers-wake', 'Sleepers, Wake! (chorale melody)', 'Despertad, la voz nos llama (coral)', 'Johann Sebastian Bach', 'easy', 'bwv140.7.mxl', 'music21', mxl('bwv140.7.mxl', tracks=[0], bpm=76))
 
@@ -286,7 +288,7 @@ out = []
 for s in S:
     tiles, bpm = s['fn']()
     kw = s['kw']
-    ev, bpm = finish(tiles, bpm, s['diff'], kw.get('start', 0), kw.get('end'), kw.get('transpose', 0), kw.get('max_tiles'))
+    ev, bpm = finish(tiles, bpm, s['diff'], kw.get('start', 0), kw.get('end'), kw.get('transpose', 0), kw.get('max_tiles'), kw.get('rec', False))
     meta = META['song']
     shift = (7 * kw.get('transpose', 0)) % 12      # semitones -> steps around the circle of fifths
     if shift > 6: shift -= 12
@@ -296,6 +298,7 @@ for s in S:
     out.append({'id': s['id'], 'title': s['title'], 'titleEs': s['titleEs'], 'composer': s['composer'], 'diff': s['diff'],
                 'bpm': bpm, 'src': s['src'], 'credit': s['credit'], 'ts': meta['ts'], 'ks': max(-7, min(7, ks)), 'bar0': meta['bar0'],
                 'part': META.get('part', 'piano'), 'ev': ev, 'acc': meta['acc'], 'accInst': meta['accInst']})
+    if 'rec' in meta: out[-1]['rec'] = meta['rec']
     print('%-22s %-9s tiles=%4d acc=%5d %-8s %s bpm=%6.1f' % (s['id'], s['diff'], len(ev), len(meta['acc']), META.get('part'), meta['accInst'], bpm))
 with open(os.path.join(ROOT, 'js', 'songs.js'), 'w', encoding='utf-8') as f:
     f.write('/* Generated by tools/build_songs.py from music/sources — do not edit by hand. See CREDITS.md. */\n')

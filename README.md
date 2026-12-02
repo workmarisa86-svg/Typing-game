@@ -215,6 +215,34 @@ matches its source text exactly. See `data/sources/SOURCE.md`. To rebuild, run
 - **Phone mode** uses letters and space only, hides the on-screen keyboard, and shows simpler
   scenes. A hidden input opens the phone keyboard.
 
+## Version 3.7.0: real Messiah recordings in Play mode
+
+- The 8 Messiah pieces now play a **real recording** in Play mode instead of synthesized sounds:
+  - the Hallelujah Chorus
+  - And the Glory of the Lord, Pastoral Symphony, For Unto Us, Every Valley, Worthy Is the Lamb,
+    Overture and Amen
+
+  The choir sings the words, with the orchestra and soloists. The recording is Handel's Messiah by
+  the Ottery St Mary Choral Society, conducted by Malcolm Matthews (March 2018), released on
+  archive.org as **CC0** (no copyright restrictions).
+- **The tiles follow the recording**:
+  - `tools/recordings/align_recordings.py` lines up the score with each recording by comparing
+    their harmony moment by moment (chroma features and dynamic time warping, with librosa).
+  - The local tempo is evened out over neighbouring notes, while each passage stays anchored to
+    the recording.
+  - In the game the recording is the clock: a tile reaches the line when the sopranos (or the
+    first violins) play that note.
+  - Tested with a bot: taps at the line land within 0.02 s of the note in the recording.
+- **Faster rounds** speed the recording up 15% each time without changing its pitch.
+- **Playback**: your taps don't add notes (the recording already has them). Pause pauses the
+  recording, and losing stops it with the record scratch.
+- **Files**: the recordings are trimmed to the part the tiles cover and stored as small mono MP3
+  files in `audio/messiah/` (9.7 MB in all). A song's recording downloads when you start that song.
+- **What still uses the synthesized orchestra**: Learn mode (practice mode waits for your key, which
+  a recording can't do) and the "🎹 Piano" sound setting.
+- To make the alignment match, the Messiah songs now keep the score's real tempo changes, and each
+  tile remembers its position in the original score (`rec` in `js/songs.js`).
+
 ## Version 3.6.0: Play mode follows the real rhythm, record-scratch on losing
 
 - **Real rhythm**: Play-mode tiles now sit at their real time in the music. Before, every short note took one row, so quick and slow notes looked and felt the same. One row is the song's most common note length; quicker notes are closer together (they never get smaller than 60% of a row, so they stay easy to tap), and long notes are hold tiles as before.
