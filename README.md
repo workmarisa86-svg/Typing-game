@@ -215,6 +215,26 @@ matches its source text exactly. See `data/sources/SOURCE.md`. To rebuild, run
 - **Phone mode** uses letters and space only, hides the on-screen keyboard, and shows simpler
   scenes. A hidden input opens the phone keyboard.
 
+## Version 3.5.0: Happy Birthday (melody and 5 variations)
+
+- New song **Happy Birthday (melody and 5 variations)**, the long version:
+  - the melody
+  - variations in the style of J. S. Bach, W. A. Mozart, L. van Beethoven, F. Chopin and R. Schumann
+  - a coda
+- It is M. Männel's free trio arrangement from the cellist sheet-music collection. Music Tiles' own
+  arrangement couldn't be used: it belongs to the game, and the notes must come from free source
+  files, never from memory or a video.
+- In the game you play the violin melody, and the two cellos play by themselves. It comes right
+  after the Hallelujah Chorus in the song order (Medium).
+- The tempo changes between variations are kept: the build now reads the MIDI's tempo map
+  (`realtime=True`).
+- **Piano sheet**: Happy Birthday is now the first entry in 🎼 Piano sheets. It is a full two-staff
+  piano score of the whole piece, 4 pages: violin part in the right hand, both cellos in the left.
+  It has a finger number on every note.
+- Fingering fix for all sheets: when both hands play the same note at the same moment, each hand
+  now keeps its own finger number. Before, the left hand's number could overwrite the right
+  hand's.
+
 ## Version 3.4.3: tiles show in every Learn round
 
 - Fixed: in Learn mode, from the second (faster) round on, the tiles were not drawn. You only heard the music and saw red "missed" flashes. The screen now keeps drawing tiles in every round.

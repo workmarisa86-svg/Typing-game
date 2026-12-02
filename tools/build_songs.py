@@ -21,7 +21,9 @@ KEYS = {'C': 0, 'G': 1, 'D': 2, 'A': 3, 'E': 4, 'B': 5, 'F#': 6, 'C#': 7, 'F': -
         'Am': 0, 'Em': 1, 'Bm': 2, 'F#m': 3, 'C#m': 4, 'G#m': 5, 'D#m': 6, 'A#m': 7, 'Dm': -1, 'Gm': -2, 'Cm': -3, 'Fm': -4, 'Bbm': -5, 'Ebm': -6, 'Abm': -7}
 META = {}
 
-def read_midi(name):
+def read_midi(name, realtime=False):
+    """realtime=True: pieces with tempo changes (e.g. variations) keep their real timing; beats are counted
+    at the first tempo, so a slower section gets longer notes instead of being played at the wrong speed."""
     m = mido.MidiFile(os.path.join(SRC, name))
     tempo = next((msg.tempo for t in m.tracks for msg in t if msg.type == 'set_tempo'), 500000)
     ts = next(((msg.numerator, msg.denominator) for t in m.tracks for msg in t if msg.type == 'time_signature'), (4, 4))
@@ -38,6 +40,17 @@ def read_midi(name):
             elif msg.type in ('note_off', 'note_on') and on.get(msg.note):
                 st = on[msg.note].pop(0)
                 out.append((st / m.ticks_per_beat, max(EPS, (tick - st) / m.ticks_per_beat), msg.note, ti))
+    if realtime:
+        tmap = sorted((tk, msg.tempo) for t in m.tracks for tk, msg in zip(__import__('itertools').accumulate(x.time for x in t), t) if msg.type == 'set_tempo')
+        def secs(beat):
+            s, last_b, cur = 0.0, 0.0, tmap[0][1] if tmap else 500000
+            for tk, tp in tmap:
+                b = tk / m.ticks_per_beat
+                if b >= beat: break
+                s += (b - last_b) * cur / 1e6; last_b, cur = b, tp
+            return s + (beat - last_b) * cur / 1e6
+        k = 1e6 / tempo     # beats per second at the first tempo
+        out = [(secs(b) * k, max(EPS, (secs(b + d) - secs(b)) * k), p, ti) for b, d, p, ti in out]
     return sorted(out), 60e6 / tempo
 
 def read_m21(name, index=None, bpm=100):
@@ -182,9 +195,9 @@ def abc(tid):
     return lambda: (lambda n_b: (build(n_b[0], 'melody', harmony=False), n_b[1]))(abc_tune(TRAD, tid))
 def abcfile(f, bpm):
     return lambda: (lambda n_b: (build(n_b[0], 'melody', harmony=False), bpm))(read_m21(f, bpm=bpm))
-def mid(f, mode='melody', tracks=None, bpm=None):
+def mid(f, mode='melody', tracks=None, bpm=None, realtime=False):
     def go():
-        notes, b = read_midi(f)
+        notes, b = read_midi(f, realtime)
         return build(notes, mode, tracks), bpm or b
     return go
 def mxl(f, mode='melody', tracks=None, bpm=72):
@@ -215,6 +228,7 @@ song('holy-holy-holy', 'Holy, Holy, Holy', 'Santo, santo, santo', 'John Bacchus 
 song('conquering-hero', 'See the Conquering Hero Comes', 'Ved al héroe vencedor', 'George Frideric Handel', 'easy', 'conquering_hero.mid', 'cellist', mid('conquering_hero.mid', tracks=[1]), transpose=2)
 song('ombra-mai-fu', 'Largo "Ombra mai fù"', 'Largo «Ombra mai fù»', 'George Frideric Handel', 'easy', 'ombra.mid', 'cellist', mid('ombra.mid', tracks=[1]), start=43)
 song('hallelujah', 'Hallelujah Chorus (Messiah)', 'Coro Aleluya (El Mesías)', 'George Frideric Handel', 'easy', 'hallelujah_full.mid', 'mutopia', mid('hallelujah_full.mid', tracks=[9], bpm=72), start=12)
+song('happy-birthday', 'Happy Birthday (melody and 5 variations)', 'Cumpleaños feliz (melodía y 5 variaciones)', 'Traditional (arr. M. Männel)', 'medium', 'happy_birthday_variations.mid', 'cellist', mid('happy_birthday_variations.mid', tracks=[1], realtime=True), max_tiles=2000)
 # Messiah, HWV 56 (Mutopia edition by Nicolas Sceaux, CC BY 3.0): you play one part, the orchestra and choir play the rest
 H, MS = 'George Frideric Handel', 'mutopia-messiah'
 song('messiah-glory', 'And the Glory of the Lord (Messiah)', 'Y la gloria del Señor (El Mesías)', H, 'medium', 'messiah_ADchorus.mid', MS, mid('messiah_ADchorus.mid', tracks=[4], bpm=144))
