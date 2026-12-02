@@ -155,6 +155,17 @@ are in `music/sources/lilypond/messiah/`, and the MIDI files are `music/sources/
 | Overture "Sinfonia" | No. 1 (AAsinfonia) | violin I |
 | Amen | Final chorus (CJchorus) | soprano |
 
+## Messiah recordings (Play mode)
+
+Handel, *Messiah*, performed by the **Ottery St Mary Choral Society**, conductor Malcolm Matthews,
+March 2018. Uploaded by Gary Sherman to the Internet Archive (item `HandelsMessiah`) under
+**CC0 1.0** (public domain dedication). The game uses the tracks "A. Overture", "C. Ev'ry valley",
+"D. And the glory of the Lord", "K. For unto us a child is born", "L. Pastoral symphony",
+"Zm. Hallelujah" and "Zr. Worthy is the Lamb" (which includes the Amen). Each one is trimmed to the
+part the tiles cover, faded in and out, and converted to mono 64 kbps MP3 (`audio/messiah/`).
+The tile timings come from `tools/recordings/align_recordings.py` (librosa chroma and dynamic
+time warping against the Mutopia scores).
+
 ## Piano sheets (original scores with fingerings)
 
 The "🎼 Piano sheets" screen shows these original scores, engraved from the same LilyPond sources the

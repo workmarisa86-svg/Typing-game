@@ -319,6 +319,7 @@ const Piano = (() => {
       U.h('h2', {}, '🎹 ' + title(s)),
       U.h('p', { class: 'center' }, s.composer),
       U.h('p', { class: 'center small' }, diffName(s.diff)),
+      play && !allPiano() && window.PIANO_RECORDINGS && window.PIANO_RECORDINGS[s.id] ? U.h('p', { class: 'center' }, '🎧 ' + t('realRecording')) : '',
       U.h('p', { class: 'center' }, '🎻 ' + t('yourPart', t('inst_' + (allPiano() ? 'piano' : s.part || 'piano'))) + ((s.acc || []).length ? ' · ' + t('restPlays', allPiano() ? t('inst_piano') : (s.accInst || []).map(n => t('inst_' + n)).join(', ')) : '')),
       play ? U.h('p', { class: 'center' }, '👆 ' + t('playHow'))
         : U.h('div', { class: 'intro-keys' }, keys.map(k => U.h('div', { class: 'kcap', style: 'background:#fff' }, k.toUpperCase()))),
@@ -471,7 +472,7 @@ const Piano = (() => {
     });
     $('pp-loading').classList.remove('hidden');
     PianoAudio.stopAcc();
-    PianoAudio.preload(parts).then(() => { if (P && P.song === s) { P.loaded = true; $('pp-loading').classList.add('hidden'); } });
+    Promise.all([PianoAudio.preload(parts), P.rec ? P.rec.ready : null]).then(() => { if (P && P.song === s) { P.loaded = true; $('pp-loading').classList.add('hidden'); } });
     if (phone && !play) focusInput();
     resize();
     cancelAnimationFrame(raf);
@@ -491,11 +492,23 @@ const Piano = (() => {
   function setupRows() {
     const ev = P.song.ev, n = ev.length, L = P.keys.length, c = P.cols;
     P.rowOf = []; P.rowLen = []; P.isHold = []; P.pts = [];
-    const b0 = ev[0][0];
+    // a real recording (Messiah): the tiles fall with the recording, at the second each note is sung
+    const R = !allPiano() && window.PIANO_RECORDINGS && window.PIANO_RECORDINGS[P.song.id];
+    let at = ev.map(e => e[0]), unit = P.medGap;
+    if (R && R.t.length === n) {
+      at = R.t;
+      const g = []; for (let i = 1; i < n; i++) if (at[i] - at[i - 1] > 0.02) g.push(at[i] - at[i - 1]);
+      g.sort((a, b) => a - b); unit = g.length ? g[Math.floor(g.length / 2)] : 0.5;
+      const audio = new Audio(R.src);
+      audio.preload = 'auto'; audio.preservesPitch = audio.mozPreservesPitch = audio.webkitPreservesPitch = true;
+      P.rec = { audio, t0: at[0], rps: 1 / unit, lap: 0, ready: new Promise(res => { audio.addEventListener('canplaythrough', res, { once: true }); audio.addEventListener('error', res, { once: true }); setTimeout(res, 10000); }) };
+      audio.volume = Math.max(0, Math.min(1, (U.profile().settings.volume == null ? 80 : U.profile().settings.volume) / 100));
+    }
+    const b0 = at[0];
     for (let i = 0; i < n; i++) {
-      const gap = i + 1 < n ? ev[i + 1][0] - ev[i][0] : Math.max(ev[i][1], P.medGap);
-      const ratio = gap / P.medGap, hold = ratio >= 1.9;
-      P.rowOf.push((ev[i][0] - b0) / P.medGap);
+      const gap = i + 1 < n ? at[i + 1] - at[i] : Math.max(R ? ev[i][1] * unit / P.medGap : ev[i][1], unit);
+      const ratio = gap / unit, hold = ratio >= 1.9;
+      P.rowOf.push((at[i] - b0) / unit);
       P.isHold.push(hold);
       P.rowLen.push(hold ? Math.min(4, ratio) : Math.min(1, Math.max(0.6, ratio)));   // short notes stay big enough to tap
       P.pts.push(hold ? Math.min(4, Math.round(ratio)) : 0);
@@ -524,7 +537,14 @@ const Piano = (() => {
   const holdK = k => P.isHold[k % nTiles()];
   const rowStart = k => P.rowOf[k % nTiles()] + Math.floor(k / nTiles()) * P.lapRows;
   // the song's own tempo: a usual-length note is one row (kept between 1.4 and 6 rows a second)
-  const rowSpeed = () => Math.min(6, Math.max(1.4, P.song.bpm / 60 / P.medGap)) * Math.pow(LAP_SPEEDUP, P.lap);
+  const rowSpeed = () => (P.rec ? P.rec.rps : Math.min(6, Math.max(1.4, P.song.bpm / 60 / P.medGap))) * Math.pow(LAP_SPEEDUP, P.lap);
+  // the recording (re)starts: round 1 at the first tile, later rounds a second early and 15% faster each time
+  function recStart(lead) {
+    const R = P.rec; R.lap = P.lap;
+    R.audio.playbackRate = Math.pow(LAP_SPEEDUP, P.lap);
+    R.audio.currentTime = Math.max(0, R.t0 - lead);
+    R.audio.play().catch(() => {});
+  }
   function starUp(text, sub, long) {
     P.celebrate = { t: long ? 2.5 : 1.3, text, sub, long };
     Sound.play('star');
@@ -536,8 +556,9 @@ const Piano = (() => {
     PianoAudio.ctx();
     const k = P.next, col = tileCol(k), hold = holdK(k), e = tileEv(k);
     P.pressed[col] = 0.15;
+    if (!P.started && P.rec) recStart(0);
     P.started = true;
-    PianoAudio.chord(e.slice(2), Math.min(2.5, e[1] / (rowSpeed() * P.medGap) + 0.1), P.part);
+    if (!P.rec) PianoAudio.chord(e.slice(2), Math.min(2.5, e[1] / (rowSpeed() * P.medGap) + 0.1), P.part);   // a recording already sings it
     P.hits++; P.combo++; P.bestCombo = Math.max(P.bestCombo, P.combo);
     P.score += 1;
     P.pops.push({ col, t: 0.4, q: 1 });
@@ -561,9 +582,19 @@ const Piano = (() => {
     P.confetti = P.confetti.filter(c => { c.vy += 0.45 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.rot += c.vr * dt; return c.y < 1.2; });
     if (P.celebrate && (P.celebrate.t -= dt) <= 0) P.celebrate = null;
     if (!P.started || P.over) return;
-    if (P.freeze > 0) { P.freeze -= dt; return; }   // break between rounds: nothing falls, nothing can be missed
-    P.row += dt * rowSpeed();
-    playAccAhead();
+    if (P.freeze > 0) {   // break between rounds: nothing falls, nothing can be missed
+      P.freeze -= dt;
+      if (P.freeze <= 0 && P.rec) { recStart(1); P.row = P.lap * P.lapRows - P.rec.rps; }
+      return;
+    }
+    if (P.rec) {
+      // the recording is the clock: the tiles follow it exactly
+      const a = P.rec.audio;
+      P.row = Math.max(P.row, P.rec.lap * P.lapRows + (a.currentTime - P.rec.t0) * P.rec.rps);
+    } else {
+      P.row += dt * rowSpeed();
+      playAccAhead();
+    }
     if (P.hold) {
       const h = P.hold, len = rowLenK(h.k), p = Math.min(1, (P.row - h.h0) / len);
       P.fill[h.k] = Math.max(P.fill[h.k] || 0, p);
@@ -590,7 +621,7 @@ const Piano = (() => {
       if (++at.i >= acc.length) { at.i = 0; at.lap++; }
     }
   }
-  function stop() { cancelAnimationFrame(raf); PianoAudio.stopAcc(); if (P) Sound.pauseMusic(false); P = null; }
+  function stop() { cancelAnimationFrame(raf); PianoAudio.stopAcc(); if (P && P.rec) P.rec.audio.pause(); if (P) Sound.pauseMusic(false); P = null; }
   // the rest of the music for tile k, spread over the time until the next tile (spb = seconds per beat now)
   function playAcc(k, spb) {
     const s = P.song, i = k % nTiles(), seg = P.accSeg && P.accSeg[i];
@@ -713,6 +744,7 @@ const Piano = (() => {
     if (P.over) return;
     P.over = true;
     PianoAudio.stopAcc();
+    if (P.rec) P.rec.audio.pause();
     const profile = U.profile(), all = data(profile), md = modeData(profile), s = P.song;
     const acc = accuracy();
     let stars, done;
@@ -958,12 +990,13 @@ const Piano = (() => {
     if (!P || P.over) return;
     P.paused = true; if (P.play) release();
     PianoAudio.stopAcc();
+    if (P.rec) P.rec.audio.pause();
     U.openModal(U.h('h2', {}, t('paused')),
       U.h('div', { class: 'row-btns', style: 'justify-content:center' },
         U.h('button', { class: 'btn btn-ghost', onclick: () => { U.closeModal(); stop(); openMenu(); } }, t('songs')),
         U.h('button', { class: 'btn btn-ghost', onclick: () => { U.closeModal(); start(P.index); } }, t('restart')),
         !P.play && P.lap > 0 ? U.h('button', { class: 'btn btn-ghost', onclick: () => { U.closeModal(); P.paused = false; finish(); } }, t('finishNow') + ' ✓') : '',
-        U.h('button', { class: 'btn btn-gold', onclick: () => { U.closeModal(); P.paused = false; if (P.phone && !P.play) focusInput(); } }, t('resume') + ' ▶')));
+        U.h('button', { class: 'btn btn-gold', onclick: () => { U.closeModal(); P.paused = false; if (P.rec && P.started && !(P.freeze > 0)) P.rec.audio.play().catch(() => {}); if (P.phone && !P.play) focusInput(); } }, t('resume') + ' ▶')));
   }
 
   function init(helpers) {
