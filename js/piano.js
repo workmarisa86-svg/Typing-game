@@ -100,7 +100,29 @@ const PianoAudio = (() => {
   // accompaniment note at an exact time from now (seconds)
   function accNote(midi, dur, inst, inSec) { const a = ctx(); if (!a) return; play(midi, dur, 0.7, inst, a.currentTime + inSec, bus); }
   function wrong() { play(40, 0.18, 0.7); play(41, 0.18, 0.7); play(46, 0.18, 0.5); }
-  return { ctx, setVolume, preload, play, chord, accNote, stopAcc, wrong, sampleFor };
+  // the "record scratch" when a Play-mode song is lost: filtered noise swept back and forth, then a tape stop
+  function scratch() {
+    const a = ctx(); if (!a) return;
+    const t = a.currentTime, len = 0.75;
+    const buf = a.createBuffer(1, Math.floor(a.sampleRate * len), a.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const src = a.createBufferSource(); src.buffer = buf;
+    const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 3;
+    bp.frequency.setValueAtTime(2600, t); bp.frequency.exponentialRampToValueAtTime(380, t + 0.16);
+    bp.frequency.exponentialRampToValueAtTime(2200, t + 0.3); bp.frequency.exponentialRampToValueAtTime(220, t + 0.6);
+    const g = a.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(1.1, t + 0.02);
+    g.gain.setValueAtTime(1.1, t + 0.14); g.gain.exponentialRampToValueAtTime(0.25, t + 0.18);
+    g.gain.exponentialRampToValueAtTime(1.0, t + 0.24); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    src.connect(bp); bp.connect(g); g.connect(master); src.start(t); src.stop(t + len);
+    // the record slowing down
+    const o = a.createOscillator(), og = a.createGain();
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(320, t + 0.05); o.frequency.exponentialRampToValueAtTime(45, t + 0.7);
+    og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(0.18, t + 0.06); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.72);
+    const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900;
+    o.connect(lp); lp.connect(og); og.connect(master); o.start(t); o.stop(t + 0.75);
+  }
+  return { ctx, setVolume, preload, play, chord, accNote, stopAcc, wrong, scratch, sampleFor };
 })();
 
 // ---------- the mode ----------
@@ -463,36 +485,43 @@ const Piano = (() => {
     raf = requestAnimationFrame(loop);
     hud();
   }
-  // Play mode (music tiles): every tile is one row tall, long notes are taller hold tiles,
-  // and two tiles in a row never share a lane
+  // Play mode (music tiles): tiles sit at their real time in the music (one row = the song's most common
+  // note length), so the gaps between tiles follow the rhythm. Long notes are taller hold tiles, and a tile
+  // never shares a lane with the tile before it (or with any tile it overlaps)
   function setupRows() {
     const ev = P.song.ev, n = ev.length, L = P.keys.length, c = P.cols;
-    P.rowOf = []; P.rowLen = [];
-    let row = 0;
+    P.rowOf = []; P.rowLen = []; P.isHold = []; P.pts = [];
+    const b0 = ev[0][0];
     for (let i = 0; i < n; i++) {
       const gap = i + 1 < n ? ev[i + 1][0] - ev[i][0] : Math.max(ev[i][1], P.medGap);
-      const ratio = gap / P.medGap;
-      const len = ratio >= 1.9 ? Math.min(4, Math.max(2, Math.round(ratio / 1.5))) : 1;
-      P.rowOf.push(row); P.rowLen.push(len); row += len;
+      const ratio = gap / P.medGap, hold = ratio >= 1.9;
+      P.rowOf.push((ev[i][0] - b0) / P.medGap);
+      P.isHold.push(hold);
+      P.rowLen.push(hold ? Math.min(4, ratio) : Math.min(1, Math.max(0.6, ratio)));   // short notes stay big enough to tap
+      P.pts.push(hold ? Math.min(4, Math.round(ratio)) : 0);
     }
-    P.lapRows = row + 2;   // two empty rows between a round and the next, faster one
+    P.lapRows = P.rowOf[n - 1] + Math.max(1, P.rowLen[n - 1]) + 2;   // two empty rows before the next, faster round
     // stars: the song's points (1 per tile + 1 per held row) are split in three equal parts
     P.cum = []; let pts = 0;
-    for (let i = 0; i < n; i++) { pts += 1 + (P.rowLen[i] > 1 ? P.rowLen[i] : 0); P.cum.push(pts); }
+    for (let i = 0; i < n; i++) { pts += 1 + P.pts[i]; P.cum.push(pts); }
     for (let i = 1; i < n; i++) {
-      if (c[i] !== c[i - 1]) continue;
+      const banned = new Set([c[i - 1]]);
+      for (let j = i - 2; j >= 0 && P.rowOf[j] + P.rowLen[j] > P.rowOf[i] - 0.05; j--) banned.add(c[j]);   // still on screen next to it
+      if (!banned.has(c[i]) || banned.size >= L) continue;
       const dir = ev[i][2] > ev[i - 1][2] ? 1 : ev[i][2] < ev[i - 1][2] ? -1 : (c[i - 1] < L / 2 ? 1 : -1);
-      let nc = c[i - 1] + dir;
-      if (nc < 0 || nc >= L) nc = c[i - 1] - dir;
-      c[i] = nc;
+      for (const dl of [dir, -dir, 2 * dir, -2 * dir, 3 * dir, -3 * dir]) {
+        const nc = c[i] + dl;
+        if (nc >= 0 && nc < L && !banned.has(nc)) { c[i] = nc; break; }
+      }
     }
     // the last tile also differs from the first one of the next round
     if (n > 2 && c[n - 1] === c[0]) {
       for (const dlt of [1, -1, 2, -2, 3, -3]) { const nc = c[n - 1] + dlt; if (nc >= 0 && nc < L && nc !== c[n - 2] && nc !== c[0]) { c[n - 1] = nc; break; } }
     }
-    Object.assign(P, { row: 0, stars: 0, hold: null, fill: {}, celebrate: null, confetti: [] });
+    Object.assign(P, { row: 0, stars: 0, hold: null, fill: {}, celebrate: null, confetti: [], accAt: { i: 0, lap: 0 } });
   }
   const rowLenK = k => P.rowLen[k % nTiles()];
+  const holdK = k => P.isHold[k % nTiles()];
   const rowStart = k => P.rowOf[k % nTiles()] + Math.floor(k / nTiles()) * P.lapRows;
   // the song's own tempo: a usual-length note is one row (kept between 1.4 and 6 rows a second)
   const rowSpeed = () => Math.min(6, Math.max(1.4, P.song.bpm / 60 / P.medGap)) * Math.pow(LAP_SPEEDUP, P.lap);
@@ -505,16 +534,15 @@ const Piano = (() => {
   function playTap(pid) {
     if (!P || P.over || P.paused) return;
     PianoAudio.ctx();
-    const k = P.next, col = tileCol(k), len = rowLenK(k), e = tileEv(k);
+    const k = P.next, col = tileCol(k), hold = holdK(k), e = tileEv(k);
     P.pressed[col] = 0.15;
     P.started = true;
-    PianoAudio.chord(e.slice(2), Math.min(2.5, len / rowSpeed() + 0.15), P.part);
-    playAcc(k, playSpb(k));
+    PianoAudio.chord(e.slice(2), Math.min(2.5, e[1] / (rowSpeed() * P.medGap) + 0.1), P.part);
     P.hits++; P.combo++; P.bestCombo = Math.max(P.bestCombo, P.combo);
     P.score += 1;
     P.pops.push({ col, t: 0.4, q: 1 });
-    P.fill[k] = len > 1 ? 0 : 1;
-    if (len > 1) P.hold = { k, pid, h0: Math.min(P.row, rowStart(k)), got: 0 };
+    P.fill[k] = hold ? 0 : 1;
+    if (hold) P.hold = { k, pid, h0: Math.min(P.row, rowStart(k)), got: 0 };
     P.next++;
     const n = nTiles();
     if (P.next % n === 0) {
@@ -535,17 +563,31 @@ const Piano = (() => {
     if (!P.started || P.over) return;
     if (P.freeze > 0) { P.freeze -= dt; return; }   // break between rounds: nothing falls, nothing can be missed
     P.row += dt * rowSpeed();
+    playAccAhead();
     if (P.hold) {
       const h = P.hold, len = rowLenK(h.k), p = Math.min(1, (P.row - h.h0) / len);
       P.fill[h.k] = Math.max(P.fill[h.k] || 0, p);
-      const earned = Math.floor(p * len + 1e-6);   // keep holding: +1 for every row the fill climbs
+      const earned = Math.floor(p * P.pts[h.k % nTiles()] + 1e-6);   // keep holding: points as the fill climbs
       if (earned > h.got) { P.score += earned - h.got; h.got = earned; P.pops.push({ col: tileCol(h.k), t: 0.4, q: 1, plus: true }); hud(); }
       if (p >= 1) P.hold = null;
     }
     if (P.row - rowStart(P.next) > 0.3) {   // a tile slid past the line: the song ends (one life)
       P.flashes.push({ k: P.next, t: 0.6 });
-      P.misses++; P.combo = 0; PianoAudio.wrong();
+      P.misses++; P.combo = 0; PianoAudio.scratch();
       hud(); finish();
+    }
+  }
+  // Play mode: the rest of the music follows the song's own clock (the falling tiles), not your taps
+  function playAccAhead() {
+    const s = P.song, acc = s.acc || [];
+    if (!acc.length) return;
+    const bps = rowSpeed() * P.medGap, now = s.ev[0][0] + P.row * P.medGap, ahead = now + 0.25 * bps;
+    const lapBeats = P.lapRows * P.medGap, at = P.accAt;
+    for (let guard = 0; guard < 400; guard++) {
+      const a = acc[at.i], b = a[0] + at.lap * lapBeats;
+      if (b > ahead) break;
+      if (b >= now - 0.05 * bps) PianoAudio.accNote(a[2], a[1] / bps, P.allPiano ? 'piano' : s.accInst[a[3]] || 'piano', (b - now) / bps);
+      if (++at.i >= acc.length) { at.i = 0; at.lap++; }
     }
   }
   function stop() { cancelAnimationFrame(raf); PianoAudio.stopAcc(); if (P) Sound.pauseMusic(false); P = null; }
@@ -558,12 +600,6 @@ const Piano = (() => {
       const n = s.acc[a];
       PianoAudio.accNote(n[2], n[1] * spb, P.allPiano ? 'piano' : names[n[3]] || 'piano', (n[0] - b0) * spb);
     }
-  }
-  // Play mode: a tile lasts rowLen rows, so the beats until the next tile are stretched to that time
-  function playSpb(k) {
-    const i = k % nTiles(), ev = P.song.ev;
-    const beats = i + 1 < ev.length ? ev[i + 1][0] - ev[i][0] : Math.max(ev[i][1], P.medGap);
-    return (rowLenK(k) / rowSpeed()) / Math.max(beats, 1e-3);
   }
 
   // tile k (Play mode repeats the song in faster rounds)
@@ -667,7 +703,7 @@ const Piano = (() => {
   function missTap(col, y) {
     if (!P || P.over || P.paused) return;
     P.wrongs++; P.combo = 0; P.hold = null;
-    PianoAudio.wrong();
+    if (P.play) PianoAudio.scratch(); else PianoAudio.wrong();
     P.flashes.push({ col, y, t: 0.6 });
     hud();
     if (P.misses + P.wrongs >= lives()) finish();
@@ -696,7 +732,7 @@ const Piano = (() => {
     md.songs[s.id] = r; all.plays++; all.notes += P.hits; all.top = Math.max(all.top || 0, P.score);
     profile.coins += coins;
     Store.save();
-    Sound.play(done ? 'win' : 'lose');
+    if (!P.play) Sound.play(done ? 'win' : 'lose');   // Play mode already ended with the record scratch
     const res = { done, stars, coins, acc, firstDone };
     setTimeout(() => { if (P && P.song === s) results(res); }, 900);
   }
@@ -757,7 +793,7 @@ const Piano = (() => {
     const base = P.play ? Math.max(H / 4.2, 88 * d)                    // Play mode: big music-tiles rows
       : Math.max(54 * d, Math.min(H * 0.17, 120 * d));                  // height of a tile of median length
     const pxPerBeat = base / Math.max(P.medGap, 0.0625);
-    P.ppb = pxPerBeat / d; P.hcss = H / d; P.nextRect = null;
+    P.ppb = pxPerBeat / d; P.hcss = H / d; P.nextRect = null; P.lastRect = null;
     for (let c = 0; c < n; c++) {
       cx.fillStyle = c % 2 ? 'rgba(255,255,255,0.03)' : 'rgba(255,255,255,0.055)';
       cx.fillRect(x0 + c * laneW, 0, laneW, H);
@@ -841,7 +877,7 @@ const Piano = (() => {
     P.doneRects = [];
     const font = `700 ${Math.round(Math.min(laneW * 0.21, T * 0.3))}px Fredoka, system-ui, sans-serif`;
     for (let k = Math.max(0, P.next - 6); k < P.next + 80; k++) {
-      const len = rowLenK(k), yb = hitY - (rowStart(k) - P.row) * T, h = len * T - 3 * d;
+      const len = rowLenK(k), hold = holdK(k), yb = hitY - (rowStart(k) - P.row) * T, h = len * T - 3 * d;
       if (yb - h > H) continue;
       if (yb < -10 * d) break;
       const c = tileCol(k), x = x0 + c * laneW + 2 * d, w = laneW - 4 * d, top = yb - h;
@@ -851,11 +887,11 @@ const Piano = (() => {
       if (isNext) { cx.shadowColor = '#4aa3ff'; cx.shadowBlur = 24 * d; }
       rr(x, top, w, h, 10 * d);
       const tg = cx.createLinearGradient(0, top, 0, yb);
-      if (done && len === 1) { tg.addColorStop(0, 'rgba(143,211,255,0.16)'); tg.addColorStop(1, 'rgba(143,211,255,0.06)'); }
+      if (done && !hold) { tg.addColorStop(0, 'rgba(143,211,255,0.16)'); tg.addColorStop(1, 'rgba(143,211,255,0.06)'); }
       else { tg.addColorStop(0, isNext ? '#2f86e6' : '#141b28'); tg.addColorStop(1, isNext ? '#0d47a1' : '#05070d'); }
       cx.fillStyle = tg; cx.fill(); cx.shadowBlur = 0;
       cx.lineWidth = 2.5 * d; cx.strokeStyle = isNext ? '#ffffff' : 'rgba(143,211,255,0.45)'; cx.stroke();
-      if (len > 1) {
+      if (hold) {
         // hold tile: a guide line and a dot; the fill climbs from the bottom while held
         cx.fillStyle = 'rgba(143,211,255,0.5)'; cx.fillRect(x + w / 2 - 2 * d, top + 14 * d, 4 * d, h - 40 * d);
         if (fill > 0) {
@@ -869,10 +905,10 @@ const Piano = (() => {
         cx.beginPath(); cx.arc(x + w / 2, yb - 22 * d, 10 * d, 0, Math.PI * 2); cx.fill();
       }
       if (isNext) {
-        const label = !P.started ? t('tapStart') : len > 1 ? t('holdTile') : '';
+        const label = !P.started ? t('tapStart') : hold ? t('holdTile') : '';
         if (label) {
           cx.fillStyle = '#ffffff'; cx.font = font;
-          cx.fillText(label, x + w / 2, len > 1 && P.started ? yb - T * 0.55 : yb - T / 2);
+          cx.fillText(label, x + w / 2, hold && P.started ? yb - T * 0.55 : yb - h / 2);
         }
       }
     }
@@ -951,7 +987,8 @@ const Piano = (() => {
         const px = e.clientX - r.left, py = e.clientY - r.top, R = P.nextRect, pad = 8;
         const inR = R => R && px >= R.x - pad && px <= R.x + R.w + pad && py >= R.y - pad && py <= R.y + R.h + pad;
         if (P.over) return;
-        if (inR(R)) { playTap(e.pointerId); return; }
+        if (inR(P.lastRect)) return;                              // a second tap on the tile just played: harmless
+        if (inR(R)) { P.lastRect = R; P.nextRect = null; playTap(e.pointerId); return; }   // the next tile's box is known only after the next frame
         if (!P.started) return;                                   // only the START tile starts the round
         if (P.freeze > 0) return;                                 // break between rounds: stray taps don't count
         if ((P.doneRects || []).some(inR)) return;                // tiles already played are safe to touch

@@ -215,6 +215,14 @@ matches its source text exactly. See `data/sources/SOURCE.md`. To rebuild, run
 - **Phone mode** uses letters and space only, hides the on-screen keyboard, and shows simpler
   scenes. A hidden input opens the phone keyboard.
 
+## Version 3.6.0: Play mode follows the real rhythm, record-scratch on losing
+
+- **Real rhythm**: Play-mode tiles now sit at their real time in the music. Before, every short note took one row, so quick and slow notes looked and felt the same. One row is the song's most common note length; quicker notes are closer together (they never get smaller than 60% of a row, so they stay easy to tap), and long notes are hold tiles as before.
+- **The music keeps the pace**: the rest of the music (left hand, orchestra) plays on the song's own clock while the tiles fall, like Music Tiles and Magic Tiles. You can tap a tile any time it is on screen; your tap plays its note, and the song goes on until a tile slips past the line or you tap empty space.
+- **Lanes**: a tile never shares a lane with the tile before it or with any tile still next to it on screen.
+- **Record scratch**: losing in Play mode plays a "record scratch" (made with the Web Audio API, no sound file) and the music stops.
+- Fixed: two very quick taps on the same tile could count as tapping the next tile. Now the second tap is ignored.
+
 ## Version 3.5.0: Happy Birthday (melody and 5 variations)
 
 - New song **Happy Birthday (melody and 5 variations)**, the long version:
