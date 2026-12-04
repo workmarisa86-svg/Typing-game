@@ -98,7 +98,7 @@ const PianoAudio = (() => {
     pitches.forEach((p, i) => play(p, dur, i === 0 ? v + 0.1 : v * 0.8, inst));
   }
   // accompaniment note at an exact time from now (seconds)
-  function accNote(midi, dur, inst, inSec) { const a = ctx(); if (!a) return; play(midi, dur, 0.7, inst, a.currentTime + inSec, bus); }
+  function accNote(midi, dur, inst, inSec, vel = 0.7) { const a = ctx(); if (!a) return; play(midi, dur, vel, inst, a.currentTime + inSec, bus); }
   function wrong() { play(40, 0.18, 0.7); play(41, 0.18, 0.7); play(46, 0.18, 0.5); }
   // the "record scratch" when a Play-mode song is lost: filtered noise swept back and forth, then a tape stop
   function scratch() {
@@ -167,10 +167,7 @@ const Piano = (() => {
   const diffName = d => t('pd_' + d);
 
   // ---------- Learn mode unlocks: in order, finished songs stay open ----------
-  function learnOpen(profile, i) {
-    const d = modeData(profile, 'learn').songs, list = songs();
-    return i === 0 || !!(d[list[i - 1].id] && d[list[i - 1].id].done) || !!(d[list[i].id] && d[list[i].id].done);
-  }
+  function learnOpen() { return true; }   // Learn mode: every piece is open
   // ---------- Play mode: levels of three songs, opened with stars ----------
   function playStars(profile) {
     return Object.values(modeData(profile, 'play').songs).reduce((a, r) => a + Math.min(3, r.stars || 0), 0);
@@ -215,10 +212,12 @@ const Piano = (() => {
 
   // ---------- Piano Xpert home: choose Play or Learn ----------
   function openHome() {
+    stopPreview();
     const profile = U.profile(); if (!profile) return;
     data(profile);
     U.show('scr-piano-home'); U.applyStatic();
     $('ph-coins').textContent = profile.coins;
+    $('btn-ph-play').classList.toggle('hidden', !U.isPhone());   // Play mode (tapping tiles) is for phones; laptops use Learn mode
   }
   function openMenu(m) {
     if (m) mode = m;
@@ -240,9 +239,47 @@ const Piano = (() => {
       U.h('span', { class: 'pm-text' }, U.h('b', {}, title(s)), U.h('small', {}, s.composer)),
       U.h('span', { class: 'pm-right' },
         U.h('span', { class: 'pm-stars' }, '★'.repeat(stars) + '☆'.repeat(3 - stars) + (crowns ? ' 👑' + crowns : '')),
-        r.top ? U.h('small', { class: 'pm-best' }, t('bestScore') + ' ' + r.top) : ''));
-    card.addEventListener('click', onclick);
+        r.top ? U.h('small', { class: 'pm-best' }, t('bestScore') + ' ' + r.top) : ''),
+      U.h('span', { class: 'pm-preview', role: 'button', title: t('preview'), onclick: e => { e.stopPropagation(); preview(s, e.currentTarget); } }, '▶'));
+    card.addEventListener('click', e => { stopPreview(); onclick(e); });
     return card;
+  }
+  // ---------- preview: the first 15 seconds of a piece (the real recording when there is one) ----------
+  let pv = null;
+  function stopPreview() {
+    if (!pv) return;
+    clearTimeout(pv.timer);
+    if (pv.audio) pv.audio.pause();
+    PianoAudio.stopAcc();
+    if (pv.btn) { pv.btn.textContent = '▶'; pv.btn.classList.remove('on'); }
+    pv = null;
+  }
+  function preview(s, btn) {
+    const same = pv && pv.id === s.id;
+    stopPreview();
+    if (same) return;
+    pv = { id: s.id, btn };
+    btn.textContent = '■'; btn.classList.add('on');
+    const R = !allPiano() && window.PIANO_RECORDINGS && window.PIANO_RECORDINGS[s.id];
+    const vol = (U.profile().settings.volume == null ? 80 : U.profile().settings.volume) / 100;
+    Sound.pauseMusic(true);
+    if (R) {
+      const a = new Audio(R.src); a.volume = vol; a.currentTime = Math.max(0, R.t[0] - 1);
+      a.play().catch(() => {}); pv.audio = a;
+    } else {
+      PianoAudio.setVolume(vol);
+      const inst = n => allPiano() ? 'piano' : n || 'piano';
+      const spb = 60 / s.bpm, t0 = s.ev[0][0], parts = { [inst(s.part)]: new Set() };
+      const evs = s.ev.filter(e => (e[0] - t0) * spb < 15), acc = (s.acc || []).filter(a => (a[0] - t0) * spb < 15 && a[0] >= t0);
+      evs.forEach(e => e.slice(2).forEach(p => parts[inst(s.part)].add(p)));
+      acc.forEach(a => { const n = inst(s.accInst[a[3]]); (parts[n] = parts[n] || new Set()).add(a[2]); });
+      PianoAudio.preload(parts).then(() => {
+        if (!pv || pv.id !== s.id) return;
+        evs.forEach(e => e.slice(2).forEach((p, j) => PianoAudio.accNote(p, e[1] * spb, inst(s.part), (e[0] - t0) * spb + 0.05, j ? 0.6 : 1)));
+        acc.forEach(a => PianoAudio.accNote(a[2], a[1] * spb, inst(s.accInst[a[3]]), (a[0] - t0) * spb + 0.05));
+      });
+    }
+    pv.timer = setTimeout(stopPreview, 15000);
   }
   // orchestra (strings, choir, trumpets…) or every part on the piano
   const allPiano = () => (U.profile() && U.profile().settings.pianoSound) === 'piano';
@@ -319,7 +356,7 @@ const Piano = (() => {
       U.h('h2', {}, '🎹 ' + title(s)),
       U.h('p', { class: 'center' }, s.composer),
       U.h('p', { class: 'center small' }, diffName(s.diff)),
-      play && !allPiano() && window.PIANO_RECORDINGS && window.PIANO_RECORDINGS[s.id] ? U.h('p', { class: 'center' }, '🎧 ' + t('realRecording')) : '',
+      !allPiano() && window.PIANO_RECORDINGS && window.PIANO_RECORDINGS[s.id] ? U.h('p', { class: 'center' }, '🎧 ' + t('realRecording')) : '',
       U.h('p', { class: 'center' }, '🎻 ' + t('yourPart', t('inst_' + (allPiano() ? 'piano' : s.part || 'piano'))) + ((s.acc || []).length ? ' · ' + t('restPlays', allPiano() ? t('inst_piano') : (s.accInst || []).map(n => t('inst_' + n)).join(', ')) : '')),
       play ? U.h('p', { class: 'center' }, '👆 ' + t('playHow'))
         : U.h('div', { class: 'intro-keys' }, keys.map(k => U.h('div', { class: 'kcap', style: 'background:#fff' }, k.toUpperCase()))),
@@ -327,7 +364,7 @@ const Piano = (() => {
       U.h('p', { class: 'center' }, U.h('b', {}, play ? t('playRule') : practice ? t('pianoPracticeRule') : t('pianoChallengeRule'))),
       U.h('div', { class: 'row-btns' },
         U.h('button', { class: 'btn btn-ghost', onclick: U.closeModal }, t('back')),
-        U.h('button', { class: 'btn btn-gold', onclick: () => { U.closeModal(); start(i); } }, t('start') + ' ▶')),
+        U.h('button', { class: 'btn btn-gold', onclick: () => { U.closeModal(); stopPreview(); start(i); } }, t('start') + ' ▶')),
       U.h('div', { class: 'center' }, sheetBtn),
       sheetBox);
     box.classList.add('wide');
@@ -449,7 +486,7 @@ const Piano = (() => {
       medGap, t: 0, loaded: false, lap: 0, lapLen: last[0] + Math.max(last[1], medGap) + 2, banner: null,
       notes: Array.from({ length: 22 }, (_, k) => ({ x: Math.random(), y: Math.random(), s: 0.5 + Math.random(), c: k % 3 }))
     };
-    if (play) setupRows();
+    if (play) setupRows(); else setupLearnRec();
     document.body.classList.toggle('phone', phone);
     U.show('scr-piano'); U.applyStatic();
     $('scr-piano').classList.toggle('tap', play);
@@ -489,6 +526,27 @@ const Piano = (() => {
   // Play mode (music tiles): tiles sit at their real time in the music (one row = the song's most common
   // note length), so the gaps between tiles follow the rhythm. Long notes are taller hold tiles, and a tile
   // never shares a lane with the tile before it (or with any tile it overlaps)
+  // a real recording to play along with (Messiah); its audio element is the clock
+  function makeRec(R) {
+    const audio = new Audio(R.src);
+    audio.preload = 'auto'; audio.preservesPitch = audio.mozPreservesPitch = audio.webkitPreservesPitch = true;
+    audio.volume = Math.max(0, Math.min(1, (U.profile().settings.volume == null ? 80 : U.profile().settings.volume) / 100));
+    return { audio, t0: R.t[0], lap: 0, ready: new Promise(res => { audio.addEventListener('canplaythrough', res, { once: true }); audio.addEventListener('error', res, { once: true }); setTimeout(res, 10000); }) };
+  }
+  // Learn mode with a recording: a tile's "beat" is its second in the recording
+  function setupLearnRec() {
+    const R = !allPiano() && window.PIANO_RECORDINGS && window.PIANO_RECORDINGS[P.song.id], n = P.song.ev.length;
+    if (!R || R.t.length !== n) return;
+    P.rec = makeRec(R); P.tb = R.t;
+    const g = []; for (let i = 1; i < n; i++) if (R.t[i] - R.t[i - 1] > 0.02) g.push(R.t[i] - R.t[i - 1]);
+    g.sort((a, b) => a - b); P.medGap = g.length ? g[Math.floor(g.length / 2)] : 0.5;
+    P.lapLen = R.t[n - 1] - R.t[0] + 3;
+    P.beat = R.t[0];
+  }
+  function learnRecStart(lead) {
+    const a = P.rec.audio; P.rec.lap = P.lap;
+    a.playbackRate = speedMul(); a.currentTime = Math.max(0, P.rec.t0 - lead); a.play().catch(() => {});
+  }
   function setupRows() {
     const ev = P.song.ev, n = ev.length, L = P.keys.length, c = P.cols;
     P.rowOf = []; P.rowLen = []; P.isHold = []; P.pts = [];
@@ -499,10 +557,7 @@ const Piano = (() => {
       at = R.t;
       const g = []; for (let i = 1; i < n; i++) if (at[i] - at[i - 1] > 0.02) g.push(at[i] - at[i - 1]);
       g.sort((a, b) => a - b); unit = g.length ? g[Math.floor(g.length / 2)] : 0.5;
-      const audio = new Audio(R.src);
-      audio.preload = 'auto'; audio.preservesPitch = audio.mozPreservesPitch = audio.webkitPreservesPitch = true;
-      P.rec = { audio, t0: at[0], rps: 1 / unit, lap: 0, ready: new Promise(res => { audio.addEventListener('canplaythrough', res, { once: true }); audio.addEventListener('error', res, { once: true }); setTimeout(res, 10000); }) };
-      audio.volume = Math.max(0, Math.min(1, (U.profile().settings.volume == null ? 80 : U.profile().settings.volume) / 100));
+      P.rec = makeRec(R); P.rec.rps = 1 / unit;
     }
     const b0 = at[0];
     for (let i = 0; i < n; i++) {
@@ -636,7 +691,7 @@ const Piano = (() => {
   // tile k (Play mode repeats the song in faster rounds)
   const nTiles = () => P.song.ev.length;
   const tileEv = k => P.song.ev[k % nTiles()];
-  const tileBeat = k => tileEv(k)[0] + Math.floor(k / nTiles()) * P.lapLen;
+  const tileBeat = k => (P.tb ? P.tb[k % nTiles()] : tileEv(k)[0]) + Math.floor(k / nTiles()) * P.lapLen;
   const tileCol = k => P.cols[k % nTiles()];
   function speedMul() {
     if (P.play) return Math.pow(LAP_SPEEDUP, Math.floor(P.next / nTiles()));   // steady inside a round
@@ -646,6 +701,7 @@ const Piano = (() => {
   }
   const lives = () => P.play ? 1 : 3;   // Play mode: one mistake ends the song (music tiles); Learn mode: three lives
   function secPerBeat() {
+    if (P.tb) return 1 / speedMul();   // Learn mode with a recording: one "beat" = one second of the recording
     const bps = P.song.bpm / 60 * speedMul();
     if (P.play && P.ppb) return 1 / Math.max(bps, speedMul() * 0.62 * P.hcss / P.ppb);   // music-tiles pace: tiles keep falling quickly
     return 1 / bps;
@@ -659,16 +715,28 @@ const Piano = (() => {
     if (P.banner) { P.banner.t -= dt; if (P.banner.t <= 0) P.banner = null; }
     if (P.play) { playUpdate(dt); return; }
     if (!P.started || P.over) return;
-    if (P.freeze > 0) { P.freeze -= dt; return; }   // break between rounds: nothing falls, nothing can be missed
+    if (P.freeze > 0) {   // break between rounds: nothing falls, nothing can be missed
+      P.freeze -= dt;
+      if (P.freeze <= 0 && P.rec) learnRecStart(2);
+      return;
+    }
     const nb = tileBeat(P.next);
-    let adv = dt / secPerBeat();
-    if (P.practice && P.beat + adv > nb) adv = Math.max(0, nb - P.beat);   // Learn practice: wait for the right key
-    P.beat += adv;
+    if (P.rec) {
+      // the recording is the clock; in practice mode it waits (pauses) at each tile until the right key
+      const a = P.rec.audio, now = P.rec.lap * P.lapLen + a.currentTime;
+      if (Math.abs(a.playbackRate - speedMul()) > 0.01) a.playbackRate = speedMul();
+      if (P.practice && now >= nb) { if (!a.paused) a.pause(); P.beat = nb; }
+      else P.beat = Math.max(P.beat, now);
+    } else {
+      let adv = dt / secPerBeat();
+      if (P.practice && P.beat + adv > nb) adv = Math.max(0, nb - P.beat);   // Learn practice: wait for the right key
+      P.beat += adv;
+    }
     // a tile that slides past the line is a miss
     if (!P.practice && nb !== Infinity && (P.beat - nb) * secPerBeat() > 0.3) {
       P.flashes.push({ k: P.next, t: 0.45 });
       P.misses++; P.combo = 0; PianoAudio.wrong();
-      playAcc(P.next, secPerBeat());   // the rest of the music carries on
+      if (!P.rec) playAcc(P.next, secPerBeat());   // the rest of the music carries on
       advance();
       hud();
       if (P.misses + P.wrongs >= lives()) finish();
@@ -707,13 +775,14 @@ const Piano = (() => {
       // like music tiles: the first tile waits at the bottom; pressing it starts the piece
       if (col !== tileCol(0)) return;
       P.started = true; P.beat = tileBeat(0);
+      if (P.rec) learnRecStart(0);
     }
     const e = tileEv(k);
     const early = (tileBeat(k) - P.beat) * secPerBeat();
     if (col === tileCol(k)) {
       if (!P.play && early > 1.4) return;                  // Learn mode: right key, far too early: ignored, no penalty
-      PianoAudio.chord(e.slice(2), Math.min(e[1], 2) * secPerBeat(), P.part);
-      playAcc(k, secPerBeat());
+      if (P.rec) { if (P.practice && P.rec.audio.paused && !(P.freeze > 0)) P.rec.audio.play().catch(() => {}); }   // the recording sings it
+      else { PianoAudio.chord(e.slice(2), Math.min(e[1], 2) * secPerBeat(), P.part); playAcc(k, secPerBeat()); }
       const err = Math.abs(early);
       const q = err < 0.09 ? 1 : err < 0.2 ? 0.8 : 0.6;
       P.hits++; P.combo++; P.bestCombo = Math.max(P.bestCombo, P.combo);

@@ -521,3 +521,8 @@ button { font-family: inherit; }
 .sheet-list .sheet-item .pm-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .sheet-list .sheet-item .pm-text small, .sheet-list .sheet-item .pm-right small { color: rgba(255,255,255,0.85); }
 .btn-sheets { background: linear-gradient(#2f86e6, #0d47a1); color: #fff; border: 2px solid rgba(255,255,255,0.6); }
+
+/* preview ▶ button on each song card */
+.pm-preview { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; margin-left: 10px; flex: none;
+  border-radius: 50%; background: rgba(255,255,255,0.2); border: 2px solid rgba(255,255,255,0.6); color: #fff; font-size: 0.95rem; cursor: pointer; }
+.pm-preview:hover, .pm-preview.on { background: #fff; color: #0d47a1; }
