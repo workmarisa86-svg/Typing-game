@@ -215,6 +215,19 @@ matches its source text exactly. See `data/sources/SOURCE.md`. To rebuild, run
 - **Phone mode** uses letters and space only, hides the on-screen keyboard, and shows simpler
   scenes. A hidden input opens the phone keyboard.
 
+## Version 3.8.1: complete Inventions with trills
+
+- **All 15 Inventions play from the first note to the last.**
+  - Before, the tiles followed only the right hand. So a left-hand opening was cut, and long
+    right-hand rests were squeezed.
+  - Now the tiles follow the top line across both hands, so you always have a tile.
+  - Notes struck at the same time as your tile play when you press it, and the rest of the left
+    hand plays by itself.
+- **Trills and repeats are included.** The Invention MIDI files (`inv*u.mid`) are now built with
+  LilyPond's `\unfoldRepeats` and `articulate`. The trills are played as real notes, and
+  Invention 6's repeated sections are played twice.
+- The piano sheets are unchanged; their fingering still uses the original MIDI files.
+
 ## Version 3.8.0: all Learn pieces open, previews, Messiah voices in Learn mode, full Mozart K. 545
 
 - **Learn mode: every piece is open** on laptops and phones. The old rule ("finish the previous
