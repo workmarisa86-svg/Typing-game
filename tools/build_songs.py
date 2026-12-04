@@ -275,8 +275,8 @@ song('cello-prelude', 'Cello Suite No. 1: Prelude, BWV 1007', 'Suite para violon
 song('wachet-auf-645', 'Sleepers, Wake! Chorale Prelude, BWV 645', 'Despertad: preludio coral, BWV 645', 'Johann Sebastian Bach', 'hard', 'bwv645.mid', 'mutopia', mid('bwv645.mid', 'full', [1]))
 
 for n in range(1, 16):                      # all fifteen two-part Inventions, BWV 772-786
-    f, bwv = 'inv%d.mid' % n, 771 + n
-    song('invention-%d' % n, 'Invention No. %d, BWV %d' % (n, bwv), 'Invención n.º %d, BWV %d' % (n, bwv), 'Johann Sebastian Bach', 'expert', f, 'mutopia', mid(f, 'full', [1]), max_tiles=600)
+    f, bwv = 'inv%du.mid' % n, 771 + n          # repeats unfolded, trills played (LilyPond articulate)
+    song('invention-%d' % n, 'Invention No. %d, BWV %d' % (n, bwv), 'Invención n.º %d, BWV %d' % (n, bwv), 'Johann Sebastian Bach', 'expert', f, 'mutopia', mid(f, 'melody'), max_tiles=3000)
 song('prelude-cm-847', 'Prelude in C minor, BWV 847', 'Preludio en do menor, BWV 847', 'Johann Sebastian Bach', 'expert', 'bwv847.mid', 'mutopia', mid('bwv847.mid', 'full', [1]), max_tiles=600)
 song('fugue-cm-847', 'Fugue in C minor, BWV 847', 'Fuga en do menor, BWV 847', 'Johann Sebastian Bach', 'expert', 'fugue847.mid', 'mutopia', mid('fugue847.mid', 'full', [1]), max_tiles=600)
 song('italian-concerto', 'Italian Concerto, BWV 971, 1st movement', 'Concierto italiano, BWV 971, 1.er movimiento', 'Johann Sebastian Bach', 'expert', 'bwv971_mvt1.mid', 'mutopia', mid('bwv971_mvt1.mid', 'full', [1]))
