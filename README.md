@@ -215,6 +215,28 @@ matches its source text exactly. See `data/sources/SOURCE.md`. To rebuild, run
 - **Phone mode** uses letters and space only, hides the on-screen keyboard, and shows simpler
   scenes. A hidden input opens the phone keyboard.
 
+## Version 3.8.0: all Learn pieces open, previews, Messiah voices in Learn mode, full Mozart K. 545
+
+- **Learn mode: every piece is open** on laptops and phones. The old rule ("finish the previous
+  song") followed the song order, while the list is grouped by difficulty. That is why harder
+  pieces opened before easier ones.
+- **▶ preview** on every piece in both lists. It plays the first 15 seconds: the real recording for
+  the Messiah pieces, otherwise all the parts in the chosen sound. Tap ■ (or start a song) to stop.
+- **Messiah with real voices in Learn mode too**, on laptops and phones. The recording is the clock:
+  - In challenge mode it plays on, speeding up a little through the song and 15% each round
+    without changing pitch.
+  - In practice mode it pauses at each tile until you press the right key, then carries on.
+  - The "🎹 Piano" sound setting still uses the synthesized sound.
+- **Laptops: Play mode is hidden** in Piano Xpert. Tapping falling tiles is a phone game, so on a
+  laptop the screen shows Learn mode and the piano sheets. Phones keep both.
+- **Mozart K. 545 fixed**:
+  - The songs now come from MIDI files built with LilyPond's `\unfoldRepeats` and `articulate`, so
+    the repeated sections are played (they were skipped before) and the trills are written out as
+    notes.
+  - The Andante and the Rondo are no longer cut off by the tile limit; all three movements are
+    complete.
+  - The original MIDI files are still used for the piano-sheet fingering.
+
 ## Version 3.7.0: real Messiah recordings in Play mode
 
 - The 8 Messiah pieces now play a **real recording** in Play mode instead of synthesized sounds:

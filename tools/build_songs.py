@@ -253,7 +253,7 @@ song('jesu-joy', "Jesu, Joy of Man's Desiring", 'Jesús, alegría de los hombres
 song('air-g-string', 'Air on the G String', 'Aria en la cuerda de Sol', 'Johann Sebastian Bach', 'medium', 'air.mid', 'mutopia', mid('air.mid', tracks=[1]))
 song('sarabande-437', 'Sarabande in D minor, HWV 437', 'Zarabanda en re menor, HWV 437', 'George Frideric Handel', 'medium', 'sarabande437.mid', 'cellist', mid('sarabande437.mid', tracks=[1]), transpose=-5)
 song('alla-hornpipe', 'Alla Hornpipe (Water Music)', 'Alla Hornpipe (Música acuática)', 'George Frideric Handel', 'medium', 'alla_hornpipe.mid', 'cellist', mid('alla_hornpipe.mid', tracks=[1]), transpose=-3)
-song('k545-andante', 'Sonata K. 545, 2nd movement (Andante)', 'Sonata K. 545, 2.º movimiento (Andante)', 'Wolfgang Amadeus Mozart', 'medium', 'k545_2.mid', 'mutopia', mid('k545_2.mid', tracks=[2]))
+song('k545-andante', 'Sonata K. 545, 2nd movement (Andante)', 'Sonata K. 545, 2.º movimiento (Andante)', 'Wolfgang Amadeus Mozart', 'medium', 'k545_2u.mid', 'mutopia', mid('k545_2u.mid', tracks=[2]), max_tiles=2000)
 song('k545-theme', 'Sonata K. 545, 1st movement (opening theme)', 'Sonata K. 545, 1.er movimiento (tema inicial)', 'Wolfgang Amadeus Mozart', 'medium', 'k545_1.mid', 'mutopia', mid('k545_1.mid', tracks=[1]), end=16)
 
 song('musette-d', 'Musette in D, BWV Anh. 126', 'Musette en re, BWV Anh. 126', 'Notebook for Anna Magdalena Bach (attributed to J. S. Bach)', 'medium', 'musette.mid', 'mutopia', mid('musette.mid', tracks=[1]))
@@ -269,7 +269,7 @@ song('bourree-em', 'Bourrée in E minor, BWV 996', 'Bourrée en mi menor, BWV 99
 song('badinerie', 'Badinerie, BWV 1067', 'Badinerie, BWV 1067', 'Johann Sebastian Bach', 'hard', 'badinerie.mid', 'cellist', mid('badinerie.mid', 'full', [1]))
 song('queen-of-sheba', 'Arrival of the Queen of Sheba', 'La llegada de la reina de Saba', 'George Frideric Handel', 'hard', 'sheba.mid', 'cellist', mid('sheba.mid', 'full', [1]))
 song('harmonious-blacksmith', 'The Harmonious Blacksmith', 'El herrero armonioso', 'George Frideric Handel', 'hard', 'blacksmith.mid', 'cellist', mid('blacksmith.mid', 'full', [1]), transpose=-1)
-song('k545-rondo', 'Sonata K. 545, 3rd movement (Rondo)', 'Sonata K. 545, 3.er movimiento (Rondó)', 'Wolfgang Amadeus Mozart', 'hard', 'k545_3.mid', 'mutopia', mid('k545_3.mid', 'full', [1]), max_tiles=400)
+song('k545-rondo', 'Sonata K. 545, 3rd movement (Rondo)', 'Sonata K. 545, 3.er movimiento (Rondó)', 'Wolfgang Amadeus Mozart', 'hard', 'k545_3u.mid', 'mutopia', mid('k545_3u.mid', 'full', [1]), max_tiles=2000)
 
 song('cello-prelude', 'Cello Suite No. 1: Prelude, BWV 1007', 'Suite para violonchelo n.º 1: Preludio, BWV 1007', 'Johann Sebastian Bach', 'hard', 'bwv1007_prelude.mid', 'mutopia', mid('bwv1007_prelude.mid', 'full'))
 song('wachet-auf-645', 'Sleepers, Wake! Chorale Prelude, BWV 645', 'Despertad: preludio coral, BWV 645', 'Johann Sebastian Bach', 'hard', 'bwv645.mid', 'mutopia', mid('bwv645.mid', 'full', [1]))
@@ -282,7 +282,7 @@ song('fugue-cm-847', 'Fugue in C minor, BWV 847', 'Fuga en do menor, BWV 847', '
 song('italian-concerto', 'Italian Concerto, BWV 971, 1st movement', 'Concierto italiano, BWV 971, 1.er movimiento', 'Johann Sebastian Bach', 'expert', 'bwv971_mvt1.mid', 'mutopia', mid('bwv971_mvt1.mid', 'full', [1]))
 song('toccata-fugue', 'Toccata and Fugue in D minor, BWV 565', 'Tocata y fuga en re menor, BWV 565', 'Traditionally credited to J. S. Bach', 'expert', 'toccata.mid', 'mutopia', mid('toccata.mid', 'full', [1]))
 song('passacaglia', 'Passacaglia in G minor, HWV 432', 'Passacaglia en sol menor, HWV 432', 'George Frideric Handel', 'expert', 'passacaglia.mid', 'cellist', mid('passacaglia.mid', 'full', [1]), max_tiles=520)
-song('k545-allegro', 'Sonata K. 545, 1st movement (complete)', 'Sonata K. 545, 1.er movimiento (completo)', 'Wolfgang Amadeus Mozart', 'expert', 'k545_1.mid', 'mutopia', mid('k545_1.mid', 'full', [1]), max_tiles=2000)
+song('k545-allegro', 'Sonata K. 545, 1st movement (complete)', 'Sonata K. 545, 1.er movimiento (completo)', 'Wolfgang Amadeus Mozart', 'expert', 'k545_1u.mid', 'mutopia', mid('k545_1u.mid', 'full', [1]), max_tiles=3000)
 
 out = []
 for s in S:
